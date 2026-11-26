@@ -1,0 +1,2157 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>سامانه پویا و پژوهشی تحلیل حمل‌ونقل ترکیبی پیک‌های موتوری تهران</title>
+
+  <!-- Google Fonts: Vazirmatn for crisp Persian typography -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Leaflet.js CSS & JS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Vazirmatn', 'Tahoma', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#eff6ff',
+              100: '#dbeafe',
+              500: '#2563eb',
+              600: '#1d4ed8',
+              700: '#1e40af',
+              900: '#0f172a',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    body {
+      font-family: 'Vazirmatn', Tahoma, sans-serif;
+      background-color: #f1f5f9;
+      color: #0f172a;
+    }
+    /* Custom thin scrollbars for sidebar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+    /* Ensure Leaflet popups and tooltips use Vazirmatn and RTL */
+    .leaflet-container {
+      font-family: 'Vazirmatn', Tahoma, sans-serif !important;
+      z-index: 1;
+    }
+    .leaflet-popup-content {
+      direction: rtl;
+      text-align: right;
+      font-family: 'Vazirmatn', Tahoma, sans-serif;
+      margin: 10px 12px;
+    }
+    .custom-pin {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 50%;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.35);
+      border: 3px solid #ffffff;
+      color: #ffffff;
+      font-weight: 800;
+      font-size: 13px;
+    }
+    .metro-highlight-pin {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 9999px;
+      border: 2.5px solid #ffffff;
+      box-shadow: 0 3px 10px rgba(15, 23, 42, 0.4);
+      color: #ffffff;
+      font-weight: 700;
+      font-size: 11px;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col lg:h-screen lg:overflow-hidden">
+
+  <!-- ==================== TOP HEADER BAR ==================== -->
+  <header class="bg-slate-900 text-white shadow-md z-30 shrink-0 border-b border-slate-800">
+    <div class="px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+      <!-- Brand / Title -->
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-500 to-emerald-500 flex items-center justify-center shadow-lg shrink-0">
+          <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-sm sm:text-base font-bold tracking-tight leading-snug">
+            سامانه پویا و پژوهشی تحلیل حمل‌ونقل ترکیبی پیک‌های موتوری تهران
+          </h1>
+          <p class="text-[11px] text-slate-300">
+            مقایسه اقتصادی-زمانی موتورسیکلت بنزینی، برقی شخصی و سناریوی ترکیبی (موتور اشتراکی + مترو + موتور اشتراکی)
+          </p>
+        </div>
+      </div>
+
+      <!-- Quick Preset Routes & Status -->
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="flex flex-wrap items-center gap-1.5 bg-slate-800/80 p-1 rounded-xl border border-slate-700">
+          <span class="text-[11px] text-slate-400 px-1.5 hidden xl:inline">مسیرهای مطالعاتی:</span>
+          <button onclick="applyPreset(0)" class="preset-btn text-[11px] px-2.5 py-1.5 rounded-lg bg-slate-700 hover:bg-blue-600 transition font-medium" data-preset="0">
+            منیریه ← جهاد (۵ ک‌م)
+          </button>
+          <button onclick="applyPreset(1)" class="preset-btn text-[11px] px-2.5 py-1.5 rounded-lg bg-slate-700 hover:bg-blue-600 transition font-medium" data-preset="1">
+            منیریه ← کوی دانشگاه (۱۰ ک‌م)
+          </button>
+          <button onclick="applyPreset(2)" class="preset-btn text-[11px] px-2.5 py-1.5 rounded-lg bg-slate-700 hover:bg-blue-600 transition font-medium" data-preset="2">
+            منیریه ← پارک ملت (۱۵ ک‌م)
+          </button>
+          <button onclick="applyPreset(3)" class="preset-btn text-[11px] px-2.5 py-1.5 rounded-lg bg-slate-700 hover:bg-blue-600 transition font-medium" data-preset="3">
+            صادقیه ← تهرانپارس
+          </button>
+        </div>
+
+        <!-- Routing Engine Status Badge -->
+        <div id="routing-status-badge" class="flex items-center gap-1.5 text-[11px] font-medium px-3 py-1.5 rounded-xl bg-slate-800 border border-slate-700 text-slate-200">
+          <span id="status-dot" class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span id="status-text">آماده محاسبه</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== MAIN WORKSPACE ==================== -->
+  <main class="flex-1 flex flex-col-reverse lg:flex-row lg:overflow-hidden relative">
+
+    <!-- ==================== RIGHT PANEL: SIDEBAR (RTL first child = right side) ==================== -->
+    <aside class="w-full lg:w-[440px] xl:w-[460px] bg-white border-l border-slate-200 flex flex-col shrink-0 lg:h-full shadow-lg z-20">
+
+      <!-- Tabs Navigation -->
+      <nav class="grid grid-cols-4 border-b border-slate-200 bg-slate-50 shrink-0 text-center">
+        <button onclick="switchTab('routing')" id="tab-btn-routing" class="tab-btn py-3 px-1 text-xs font-bold border-b-2 border-blue-600 text-blue-700 bg-white transition">
+          مسیریابی
+        </button>
+        <button onclick="switchTab('results')" id="tab-btn-results" class="tab-btn py-3 px-1 text-xs font-medium border-b-2 border-transparent text-slate-600 hover:text-slate-900 transition">
+          نتایج و نمودار
+        </button>
+        <button onclick="switchTab('params')" id="tab-btn-params" class="tab-btn py-3 px-1 text-xs font-medium border-b-2 border-transparent text-slate-600 hover:text-slate-900 transition">
+          تنظیمات پژوهشگر
+        </button>
+        <button onclick="switchTab('scenarios')" id="tab-btn-scenarios" class="tab-btn py-3 px-1 text-xs font-medium border-b-2 border-transparent text-slate-600 hover:text-slate-900 transition relative">
+          سناریوها
+          <span id="scenario-count-badge" class="hidden mr-1 px-1.5 py-0.5 text-[10px] rounded-full bg-blue-100 text-blue-700 font-bold">0</span>
+        </button>
+      </nav>
+
+      <!-- Scrollable Tab Content Area -->
+      <div class="flex-1 overflow-y-auto p-4 space-y-4">
+
+        <!-- ==================== TAB 1: ROUTING & INPUTS ==================== -->
+        <section id="tab-routing" class="tab-pane space-y-4">
+          <!-- Click Mode Helper -->
+          <div class="bg-blue-50/70 border border-blue-200 rounded-xl p-3 flex items-start gap-2.5">
+            <svg class="w-5 h-5 text-blue-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            <p class="text-xs text-slate-700 leading-relaxed">
+              روی هر نقطه از نقشه تهران کلیک کنید یا نشانگرهای <span class="font-bold text-emerald-700">سبز (مبدأ)</span> و <span class="font-bold text-rose-700">قرمز (مقصد)</span> را بکشید تا مسیریابی مستقیم و ترکیبی (مترو + موتور اشتراکی) به‌صورت پویا محاسبه شود.
+            </p>
+          </div>
+
+          <!-- Origin Coordinates -->
+          <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <span class="w-3 h-3 rounded-full bg-emerald-500 ring-4 ring-emerald-100"></span>
+                <span class="text-xs font-bold text-slate-800">مبدأ مأموریت (Origin)</span>
+              </div>
+              <button onclick="setMapClickMode('origin')" id="side-pick-origin" class="text-[11px] px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-800 hover:bg-emerald-200 font-semibold transition">
+                انتخاب روی نقشه
+              </button>
+            </div>
+            <input type="text" id="origin-label" value="میدان منیریه" class="w-full text-xs px-3 py-2 rounded-xl border border-slate-300 bg-white focus:ring-2 focus:ring-blue-500 focus:outline-none" placeholder="نام اختیاری مبدأ" />
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-[10px] text-slate-500 mb-1">عرض جغرافیایی (Lat)</label>
+                <input type="number" step="0.0001" id="origin-lat" value="35.6845" dir="ltr" class="w-full text-xs font-mono px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-left" />
+              </div>
+              <div>
+                <label class="block text-[10px] text-slate-500 mb-1">طول جغرافیایی (Lng)</label>
+                <input type="number" step="0.0001" id="origin-lng" value="51.3992" dir="ltr" class="w-full text-xs font-mono px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-left" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Destination Coordinates -->
+          <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <span class="w-3 h-3 rounded-full bg-rose-500 ring-4 ring-rose-100"></span>
+                <span class="text-xs font-bold text-slate-800">مقصد مأموریت (Destination)</span>
+              </div>
+              <button onclick="setMapClickMode('dest')" id="side-pick-dest" class="text-[11px] px-2.5 py-1 rounded-lg bg-rose-100 text-rose-800 hover:bg-rose-200 font-semibold transition">
+                انتخاب روی نقشه
+              </button>
+            </div>
+            <input type="text" id="dest-label" value="کوی دانشگاه تهران" class="w-full text-xs px-3 py-2 rounded-xl border border-slate-300 bg-white focus:ring-2 focus:ring-blue-500 focus:outline-none" placeholder="نام اختیاری مقصد" />
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-[10px] text-slate-500 mb-1">عرض جغرافیایی (Lat)</label>
+                <input type="number" step="0.0001" id="dest-lat" value="35.7294" dir="ltr" class="w-full text-xs font-mono px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-left" />
+              </div>
+              <div>
+                <label class="block text-[10px] text-slate-500 mb-1">طول جغرافیایی (Lng)</label>
+                <input type="number" step="0.0001" id="dest-lng" value="51.3845" dir="ltr" class="w-full text-xs font-mono px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-left" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Time & Day Settings -->
+          <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 space-y-3">
+            <div class="flex items-center gap-2">
+              <svg class="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+              <span class="text-xs font-bold text-slate-800">زمان‌بندی مأموریت و جدول حرکت مترو</span>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-[11px] text-slate-600 mb-1 font-medium">نوع روز</label>
+                <select id="day-type" class="w-full text-xs px-2.5 py-2 rounded-xl border border-slate-300 bg-white focus:ring-2 focus:ring-blue-500">
+                  <option value="weekday" selected>عادی (شنبه تا چهارشنبه)</option>
+                  <option value="thursday">پنج‌شنبه</option>
+                  <option value="holiday">جمعه و تعطیلات</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-[11px] text-slate-600 mb-1 font-medium">ساعت شروع مأموریت</label>
+                <input type="time" id="start-time" value="08:30" dir="ltr" class="w-full text-xs font-mono px-2.5 py-2 rounded-xl border border-slate-300 bg-white focus:ring-2 focus:ring-blue-500" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Action Buttons -->
+          <div class="flex gap-2">
+            <button onclick="runFullCalculation(true)" id="calc-btn" class="flex-1 bg-blue-600 hover:bg-blue-700 active:scale-[0.99] text-white font-bold text-xs py-3 px-4 rounded-xl shadow-md shadow-blue-600/20 flex items-center justify-center gap-2 transition">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+              </svg>
+              <span>محاسبه و مقایسه ۳ گزینه</span>
+            </button>
+            <button onclick="swapOriginDest()" title="جابه‌جایی مبدأ و مقصد" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs px-3.5 py-3 rounded-xl border border-slate-200 transition">
+              ⇅
+            </button>
+          </div>
+
+          <!-- Quick Snapshot Box on Tab 1 -->
+          <div id="quick-summary-box" class="bg-gradient-to-br from-slate-900 to-slate-800 text-white rounded-2xl p-4 space-y-3 shadow-md hidden">
+            <div class="flex items-center justify-between border-b border-slate-700 pb-2">
+              <span class="text-xs font-bold text-slate-200">خلاصه سریع آخرین محاسبه</span>
+              <button onclick="switchTab('results')" class="text-[11px] text-blue-300 hover:text-blue-200 font-medium underline">مشاهده نمودار و جزئیات ←</button>
+            </div>
+            <div class="grid grid-cols-3 gap-2 text-center" id="quick-summary-grid">
+              <!-- Populated via JS -->
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== TAB 2: RESULTS & CHARTS ==================== -->
+        <section id="tab-results" class="tab-pane hidden space-y-4">
+
+          <!-- Operating Hours Warning Banner (hidden by default) -->
+          <div id="metro-hours-warning" class="hidden bg-amber-50 border border-amber-300 text-amber-900 rounded-xl p-3 text-xs leading-relaxed">
+            ⚠️ ساعت انتخابی خارج از ساعات عادی فعالیت مترو (۰۵:۳۰ تا ۲۲:۰۰ در روزهای عادی و ۰۶:۰۰ تا ۲۲:۰۰ در تعطیلات) است. زمان انتظار تا اولین قطار صبح محاسبه شده است.
+          </div>
+
+          <!-- 3 Comparison Cards -->
+          <div id="comparison-cards" class="space-y-2.5">
+            <!-- Populated dynamically -->
+          </div>
+
+          <!-- Save Scenario Action -->
+          <div class="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+            <input type="text" id="scenario-name-input" placeholder="نام سناریو (مثلاً: پیک صبح - تعرفه جدید)" class="flex-1 text-xs px-2.5 py-2 rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            <button onclick="saveCurrentScenario()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3 py-2 rounded-lg shrink-0 transition shadow-sm">
+              + ذخیره سناریو
+            </button>
+          </div>
+
+          <!-- Step-by-Step Multimodal Route Timeline -->
+          <div class="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm space-y-3">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+              <h3 class="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                <span class="w-2.5 h-2.5 rounded-full bg-indigo-500"></span>
+                جزئیات گام‌به‌گام مسیر بهینه ترکیبی (مترو + اشتراکی)
+              </h3>
+              <span id="multimodal-total-dist" class="text-[11px] font-medium text-slate-500"></span>
+            </div>
+            <div id="multimodal-timeline" class="space-y-2.5 text-xs">
+              <!-- Populated dynamically -->
+            </div>
+          </div>
+
+          <!-- Charts -->
+          <div class="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm space-y-2">
+            <h3 class="text-xs font-bold text-slate-800">تفکیک هزینه کل سفر (تومان)</h3>
+            <div class="h-56 relative">
+              <canvas id="costChart"></canvas>
+            </div>
+          </div>
+
+          <div class="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm space-y-2">
+            <h3 class="text-xs font-bold text-slate-800">تفکیک زمان کل مأموریت (دقیقه)</h3>
+            <div class="h-56 relative">
+              <canvas id="timeChart"></canvas>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== TAB 3: RESEARCHER PARAMETERS ==================== -->
+        <section id="tab-params" class="tab-pane hidden space-y-4">
+          <div class="flex items-center justify-between bg-slate-100 rounded-xl p-2.5">
+            <span class="text-[11px] text-slate-700 font-medium">تغییر هر پارامتر بلافاصله نتایج را بازمحاسبه می‌کند.</span>
+            <button onclick="resetDefaultParams()" class="text-[11px] bg-white hover:bg-slate-50 text-rose-600 border border-rose-200 px-2.5 py-1 rounded-lg font-bold transition">
+              بازنشانی پیش‌فرض
+            </button>
+          </div>
+
+          <!-- Group 1: Operational -->
+          <div class="border border-slate-200 rounded-2xl p-3.5 space-y-2.5">
+            <h3 class="text-xs font-bold text-slate-800 border-b border-slate-100 pb-1.5">۱. پارامترهای عملیاتی و دسترسی</h3>
+            <div class="grid grid-cols-2 gap-2.5 text-xs">
+              <div>
+                <label class="block text-[10px] text-slate-500 mb-1">سرعت بنزینی (km/h)</label>
+                <input type="number" id="p-v-petrol" value="20" min="5" max="80" step="1" class="param-input w-full px-2.5 py-1.5 rounded-lg border border-slate-300" />
+              </div>
+              <div>
+                <label class="block text-[10px] text-slate-500 mb-1">سرعت برقی شخصی (km/h)</label>
+                <input type="number" id="p-v-electric" value="20" min="5" max="80" step="1" class="param-input w-full px-2.5 py-1.5 rounded-lg border border-slate-300" />
+              </div>
+              <div>
+                <label class="block text-[10px] text-slate-500 mb-1">سرعت اشتراکی (km/h)</label>
+                <input type="number" id="p-v-shared" value="20" min="5" max="80" step="1" class="param-input w-full px-2.5 py-1.5 rounded-lg border border-slate-300" />
+              </div>
+              <div>
+                <label class="block text-[10px] text-slate-500 mb-1">پیمایش اولیه دریافت بسته (km)</label>
+                <input type="number" id="p-d-pickup" value="0.5" min="0" max="10" step="0.1" class="param-input w-full px-2.5 py-1.5 rounded-lg border border-slate-300" />
+              </div>
+              <div>
+                <label class="block text-[10px] text-slate-500 mb-1">زمان ورود به ایستگاه و سکو (دقیقه)</label>
+                <input type="number" id="p-t-entry" value="3" min="0" max="20" step="0.5" class="param-input w-full px-2.5 py-1.5 rounded-lg border border-slate-300" />
+              </div>
+              <div>
+                <label class="block text-[10px] text-slate-500 mb-1">پیاده‌روی تعویض خط (دقیقه)</label>
+                <input type="number" id="p-t-transfer" value="5" min="0" max="20" step="0.5" class="param-input w-full px-2.5 py-1.5 rounded-lg border border-slate-300" />
+              </div>
+              <div class="col-span-2">
+                <label class="block text-[10px] text-slate-500 mb-1">زمان خروج از ایستگاه و تحویل موتور دوم (دقیقه)</label>
+                <input type="number" id="p-t-exit" value="3" min="0" max="20" step="0.5" class="param-input w-full px-2.5 py-1.5 rounded-lg border border-slate-300" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Group 2: Petrol CG125 -->
+          <div class="border border-amber-200 bg-amber-50/30 rounded-2xl p-3.5 space-y-2.5">
+            <div class="flex items-center justify-between border-b border-amber-100 pb-1.5">
+              <h3 class="text-xs font-bold text-amber-900">۲. موتورسیکلت بنزینی شخصی (مرجع CG125)</h3>
+              <span id="computed-petrol-unit" class="text-[10px] font-bold text-amber-700 bg-amber-100 px-2 py-0.5 rounded-full"></span>
+            </div>
+            <div class="grid grid-cols-2 gap-2.5 text-xs">
+              <div>
+                <label class="block text-[10px] text-slate-600 mb-1">مصرف سوخت (لیتر/۱۰۰ ک‌م)</label>
+                <input type="number" id="p-fc" value="2.1" step="0.1" class="param-input w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white" />
+              </div>
+              <div>
+                <label class="block text-[10px] text-slate-600 mb-1">قیمت بنزین Pf (تومان/لیتر)</label>
+                <input type="number" id="p-pf" value="3000" step="500" class="param-input w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white" />
+              </div>
+              <div>
+                <label class="block text-[10px] text-slate-600 mb-1">ارزش فعلی موتور (تومان)</label>
+                <input type="number" id="p-p-val" value="150000000" step="5000000" class="param-input w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white" />
+              </div>
+              <div>
+                <label class="block text-[10px] text-slate-600 mb-1">ارزش باقی‌مانده (تومان)</label>
+                <input type="number" id="p-p-res" value="30000000" step="5000000" class="param-input w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white" />
+              </div>
+              <div>
+                <label class="block text-[10px] text-slate-600 mb-1">پیمایش باقی‌مانده (km)</label>
+                <input type="number" id="p-p-kmrem" value="140000" step="10000" class="param-input w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white" />
+              </div>
+              <div>
+                <label class="block text-[10px] text-slate-600 mb-1">تعمیر و نگهداری Cm (تومان/km)</label>
+                <input type="number" id="p-p-cm" value="1000" step="100" class="param-input w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white" />
+              </div>
+              <div class="col-span-2">
+                <label class="block text-[10px] text-slate-600 mb-1">سایر هزینه‌های ثابت سفر Co (تومان)</label>
+                <input type="number" id="p-p-co" value="0" step="1000" class="param-input w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Group 3: Personal Electric Mado 230 -->
+          <div class="border border-emerald-200 bg-emerald-50/30 rounded-2xl p-3.5 space-y-2.5">
+            <div class="flex items-center justify-between border-b border-emerald-100 pb-1.5">
+              <h3 class="text-xs font-bold text-emerald-900">۳. موتورسیکلت برقی شخصی (مادو ۲۳۰ لیتیومی)</h3>
+              <span id="computed-elec-unit" class="text-[10px] font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full"></span>
+            </div>
+            <div class="grid grid-cols-2 gap-2.5 text-xs">
+              <div>
+                <label class="block text-[10px] text-slate-600 mb-1">قیمت موتور نو (تومان)</label>
+                <input type="number" id="p-e-price" value="300000000" step="10000000" class="param-input w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white" />
+              </div>
+              <div>
+                <label class="block text-[10px] text-slate-600 mb-1">قیمت باتری جایگزین (تومان)</label>
+                <input type="number" id="p-e-batt" value="50000000" step="5000000" class="param-input w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white" />
+              </div>
+              <div>
+                <label class="block text-[10px] text-slate-600 mb-1">ارزش باقی‌مانده بدنه (تومان)</label>
+                <input type="number" id="p-e-res" value="50000000" step="5000000" class="param-input w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white" />
+              </div>
+              <div>
+                <label class="block text-[10px] text-slate-600 mb-1">تعرفه برق Pe (تومان/kWh)</label>
+                <input type="number" id="p-e-pe" value="500" step="100" class="param-input w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white" />
+              </div>
+              <div>
+                <label class="block text-[10px] text-slate-600 mb-1">ولتاژ باتری (V)</label>
+                <input type="number" id="p-e-volt" value="72" step="12" class="param-input w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white" />
+              </div>
+              <div>
+                <label class="block text-[10px] text-slate-600 mb-1">ظرفیت باتری (Ah)</label>
+                <input type="number" id="p-e-ah" value="30" step="5" class="param-input w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white" />
+              </div>
+              <div>
+                <label class="block text-[10px] text-slate-600 mb-1">پیمایش هر شارژ (km)</label>
+                <input type="number" id="p-e-range" value="70" step="5" class="param-input w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white" />
+              </div>
+              <div>
+                <label class="block text-[10px] text-slate-600 mb-1">عمر باتری (سال)</label>
+                <input type="number" id="p-e-lbatt" value="4.5" step="0.5" class="param-input w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white" />
+              </div>
+              <div>
+                <label class="block text-[10px] text-slate-600 mb-1">عمر بدنه (سال)</label>
+                <input type="number" id="p-e-lbody" value="10" step="1" class="param-input w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white" />
+              </div>
+              <div>
+                <label class="block text-[10px] text-slate-600 mb-1">پیمایش سالانه (km)</label>
+                <input type="number" id="p-e-annual" value="20000" step="2000" class="param-input w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white" />
+              </div>
+              <div>
+                <label class="block text-[10px] text-slate-600 mb-1">تعمیر و نگهداری Cm (تومان/km)</label>
+                <input type="number" id="p-e-cm" value="700" step="100" class="param-input w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white" />
+              </div>
+              <div>
+                <label class="block text-[10px] text-slate-600 mb-1">سایر هزینه‌ها Co (تومان)</label>
+                <input type="number" id="p-e-co" value="0" step="1000" class="param-input w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Group 4: Combined Shared E-Moto + Metro -->
+          <div class="border border-indigo-200 bg-indigo-50/30 rounded-2xl p-3.5 space-y-2.5">
+            <h3 class="text-xs font-bold text-indigo-900 border-b border-indigo-100 pb-1.5">۴. سناریوی ترکیبی (موتور اشتراکی + مترو + موتور اشتراکی)</h3>
+            <div class="grid grid-cols-3 gap-2.5 text-xs">
+              <div>
+                <label class="block text-[10px] text-slate-600 mb-1">ورودی هر اجاره F</label>
+                <input type="number" id="p-c-f" value="5000" step="1000" class="param-input w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white" />
+              </div>
+              <div>
+                <label class="block text-[10px] text-slate-600 mb-1">تعرفه دقیقه‌ای R</label>
+                <input type="number" id="p-c-r" value="8000" step="500" class="param-input w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white" />
+              </div>
+              <div>
+                <label class="block text-[10px] text-slate-600 mb-1">بلیت مترو</label>
+                <input type="number" id="p-c-metro" value="15000" step="1000" class="param-input w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white" />
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== TAB 4: SAVED SCENARIOS ==================== -->
+        <section id="tab-scenarios" class="tab-pane hidden space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-bold text-slate-800">سناریوهای ذخیره‌شده برای مقایسه پژوهشی</h3>
+            <button onclick="exportScenariosCSV()" id="export-csv-btn" class="bg-slate-800 hover:bg-slate-900 text-white text-[11px] font-bold px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+              </svg>
+              خروجی اکسل (CSV)
+            </button>
+          </div>
+
+          <div id="scenarios-empty" class="bg-slate-50 border border-dashed border-slate-300 rounded-2xl p-6 text-center text-xs text-slate-500 space-y-2">
+            <p>هنوز سناریویی ذخیره نشده است.</p>
+            <p class="text-[11px]">از تب «نتایج و نمودار» دکمه «ذخیره سناریو» را بزنید تا مسیر و تعرفه‌های فعلی در جدول ثبت شود.</p>
+          </div>
+
+          <div id="scenarios-table-wrapper" class="hidden overflow-x-auto border border-slate-200 rounded-xl">
+            <table class="w-full text-[11px] text-right">
+              <thead class="bg-slate-100 text-slate-700 font-bold border-b border-slate-200">
+                <tr>
+                  <th class="p-2">سناریو / مسیر</th>
+                  <th class="p-2">بنزینی</th>
+                  <th class="p-2">برقی</th>
+                  <th class="p-2">ترکیبی</th>
+                  <th class="p-2 text-center">حذف</th>
+                </tr>
+              </thead>
+              <tbody id="scenarios-tbody" class="divide-y divide-slate-100 bg-white">
+                <!-- Populated via JS -->
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+      </div>
+    </aside>
+
+    <!-- ==================== LEFT PANEL: INTERACTIVE LEAFLET MAP ==================== -->
+    <section class="flex-1 relative h-[52vh] lg:h-full bg-slate-200">
+      <div id="map" class="w-full h-full"></div>
+
+      <!-- Floating Top-Right Map Controls (Click Mode + Metro Toggle) -->
+      <div class="absolute top-3 right-3 z-[400] flex flex-wrap items-center gap-2">
+        <div class="bg-white/95 backdrop-blur shadow-lg rounded-xl p-1 flex items-center gap-1 border border-slate-200">
+          <button onclick="setMapClickMode('origin')" id="map-btn-origin" class="text-xs px-3 py-1.5 rounded-lg font-bold transition bg-emerald-600 text-white shadow-sm">
+            ● انتخاب مبدأ
+          </button>
+          <button onclick="setMapClickMode('dest')" id="map-btn-dest" class="text-xs px-3 py-1.5 rounded-lg font-bold transition text-slate-600 hover:bg-slate-100">
+            ● انتخاب مقصد
+          </button>
+        </div>
+
+        <button onclick="toggleMetroLayer()" id="metro-toggle-btn" class="bg-white/95 backdrop-blur shadow-lg rounded-xl px-3 py-2 text-xs font-bold text-slate-800 border border-slate-200 hover:bg-slate-50 flex items-center gap-1.5 transition">
+          <span class="w-2.5 h-2.5 rounded-full bg-red-600"></span>
+          <span>شبکه مترو: روشن</span>
+        </button>
+      </div>
+
+      <!-- Floating Bottom-Right Legend -->
+      <div class="absolute bottom-4 right-3 z-[400] bg-white/95 backdrop-blur shadow-lg rounded-2xl p-3 border border-slate-200 max-w-[240px] text-[11px] space-y-2 hidden sm:block">
+        <div class="font-bold text-slate-800 border-b border-slate-100 pb-1">راهنمای نقشه</div>
+        <div class="space-y-1.5">
+          <div class="flex items-center gap-2">
+            <span class="w-6 border-t-2 border-dashed border-slate-600"></span>
+            <span class="text-slate-700">مسیر مستقیم موتورسیکلت</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="w-6 h-1 rounded-full bg-amber-500"></span>
+            <span class="text-slate-700">بخش ۱: موتور اشتراکی تا مترو</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="w-6 h-1.5 rounded-full bg-blue-600"></span>
+            <span class="text-slate-700">بخش ۲: مسیر ریلی مترو (رنگ خط)</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="w-6 h-1 rounded-full bg-emerald-500"></span>
+            <span class="text-slate-700">بخش ۳: موتور اشتراکی تا مقصد</span>
+          </div>
+        </div>
+        <div class="pt-1 border-t border-slate-100 flex flex-wrap gap-1.5 text-[10px]">
+          <span class="px-1.5 py-0.5 rounded text-white font-bold" style="background:#E0001F">خط ۱</span>
+          <span class="px-1.5 py-0.5 rounded text-white font-bold" style="background:#1B4F9C">خط ۲</span>
+          <span class="px-1.5 py-0.5 rounded text-white font-bold" style="background:#00AEEF">خط ۳</span>
+          <span class="px-1.5 py-0.5 rounded text-slate-900 font-bold" style="background:#FFD200">خط ۴</span>
+          <span class="px-1.5 py-0.5 rounded text-white font-bold" style="background:#00A651">خط ۵</span>
+          <span class="px-1.5 py-0.5 rounded text-white font-bold" style="background:#E84E8A">خط ۶</span>
+          <span class="px-1.5 py-0.5 rounded text-white font-bold" style="background:#7F3F98">خط ۷</span>
+        </div>
+      </div>
+
+      <!-- Loading Overlay -->
+      <div id="map-loading-overlay" class="hidden absolute inset-0 z-[450] bg-slate-900/20 backdrop-blur-[1px] flex items-center justify-center">
+        <div class="bg-white rounded-2xl shadow-xl px-5 py-3.5 flex items-center gap-3 border border-slate-200">
+          <div class="w-5 h-5 border-2 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
+          <span class="text-xs font-bold text-slate-800">در حال مسیریابی شبکه معابر و مترو...</span>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Toast Notification Container (No alert() used) -->
+  <div id="toast-container" class="fixed bottom-4 left-4 z-[9999] space-y-2 pointer-events-none"></div>
+
+  <!-- ==================== JAVASCRIPT APPLICATION LOGIC ==================== -->
+  <script>
+    // =========================================================================
+    // 1. EMBEDDED TEHRAN METRO DATASET (LINES 1 TO 7 + ALL MAJOR INTERCHANGES)
+    // =========================================================================
+    const METRO_LINES = {
+      1: { name: 'خط ۱ (تجریش - کهریزک)', short: 'خط ۱', color: '#E0001F' },
+      2: { name: 'خط ۲ (صادقیه - فرهنگسرا)', short: 'خط ۲', color: '#1B4F9C' },
+      3: { name: 'خط ۳ (قائم - آزادگان)', short: 'خط ۳', color: '#00AEEF' },
+      4: { name: 'خط ۴ (ارم سبز - کلاهدوز)', short: 'خط ۴', color: '#FFD200' },
+      5: { name: 'خط ۵ (صادقیه - گلشهر)', short: 'خط ۵', color: '#00A651' },
+      6: { name: 'خط ۶ (کوهسار - دولت‌آباد)', short: 'خط ۶', color: '#E84E8A' },
+      7: { name: 'خط ۷ (میدان کتاب - تختی)', short: 'خط ۷', color: '#7F3F98' }
+    };
+
+    // Unique physical stations (interchanges share the same station ID across lines)
+    const STATIONS = {
+      // --- Line 1 ---
+      tajrish: { name: 'تجریش', lat: 35.8056, lng: 51.4282 },
+      qeytariyeh: { name: 'قیطریه', lat: 35.7927, lng: 51.4362 },
+      sadr: { name: 'شهید صدر', lat: 35.7815, lng: 51.4375 },
+      qolhak: { name: 'قلهک', lat: 35.7720, lng: 51.4384 },
+      shariati: { name: 'دکتر شریعتی', lat: 35.7642, lng: 51.4388 },
+      mirdamad: { name: 'میرداماد', lat: 35.7595, lng: 51.4335 },
+      haghani: { name: 'شهید حقانی', lat: 35.7523, lng: 51.4310 },
+      hemmat: { name: 'شهید همت', lat: 35.7440, lng: 51.4314 },
+      mosalla: { name: 'مصلی امام خمینی', lat: 35.7364, lng: 51.4302 },
+      beheshti: { name: 'شهید بهشتی', lat: 35.7294, lng: 51.4269 }, // L1-L3
+      mofatteh: { name: 'شهید مفتح', lat: 35.7224, lng: 51.4272 },
+      haftetir: { name: 'شهدای هفتم تیر', lat: 35.7160, lng: 51.4266 }, // L1-L6
+      taleghani: { name: 'طالقانی', lat: 35.7068, lng: 51.4264 },
+      darvazeh_dowlat: { name: 'دروازه دولت', lat: 35.7007, lng: 51.4262 }, // L1-L4
+      saadi: { name: 'سعدی', lat: 35.6938, lng: 51.4260 },
+      imam_khomeini: { name: 'امام خمینی', lat: 35.6860, lng: 51.4216 }, // L1-L2
+      panzdah_khordad: { name: 'پانزده خرداد', lat: 35.6788, lng: 51.4198 },
+      khayyam: { name: 'خیام', lat: 35.6722, lng: 51.4184 },
+      mohammadiyeh: { name: 'میدان محمدیه', lat: 35.6656, lng: 51.4176 }, // L1-L7
+      shoush: { name: 'شوش', lat: 35.6562, lng: 51.4195 },
+      payaneh_jonoub: { name: 'پایانه جنوب', lat: 35.6470, lng: 51.4198 },
+      aliabad: { name: 'علی‌آباد', lat: 35.6305, lng: 51.4168 },
+      shahr_rey: { name: 'شهر ری', lat: 35.5880, lng: 51.4240 },
+      kahrizak: { name: 'کهریزک', lat: 35.5180, lng: 51.3720 },
+
+      // --- Line 2 ---
+      sadeghiyeh: { name: 'تهران (صادقیه)', lat: 35.7186, lng: 51.3316 }, // L2-L5
+      tarasht: { name: 'طرشت', lat: 35.7082, lng: 51.3442 },
+      sharif: { name: 'دانشگاه شریف', lat: 35.7032, lng: 51.3516 },
+      shademan: { name: 'شادمان', lat: 35.6996, lng: 51.3636 }, // L2-L4
+      navvab: { name: 'شهید نواب صفوی', lat: 35.6912, lng: 51.3788 }, // L2-L7
+      hor: { name: 'میدان حر', lat: 35.6889, lng: 51.3910 },
+      hasanabad: { name: 'حسن‌آباد', lat: 35.6865, lng: 51.4112 },
+      mellat: { name: 'ملت', lat: 35.6886, lng: 51.4292 },
+      baharestan: { name: 'بهارستان', lat: 35.6914, lng: 51.4342 },
+      darvazeh_shemiran: { name: 'دروازه شمیران', lat: 35.6976, lng: 51.4375 }, // L2-L4
+      imam_hossein: { name: 'امام حسین', lat: 35.7024, lng: 51.4488 }, // L2-L6
+      madani: { name: 'شهید مدنی', lat: 35.7104, lng: 51.4585 },
+      sabalan: { name: 'سبلان', lat: 35.7185, lng: 51.4660 },
+      fadak: { name: 'فدک', lat: 35.7248, lng: 51.4748 },
+      sarsabz: { name: 'سرسبز', lat: 35.7336, lng: 51.4956 },
+      elm_sanat: { name: 'دانشگاه علم و صنعت', lat: 35.7358, lng: 51.5082 },
+      tehranpars: { name: 'تهرانپارس', lat: 35.7392, lng: 51.5292 },
+      farhangsara: { name: 'فرهنگسرا', lat: 35.7412, lng: 51.5450 },
+
+      // --- Line 3 ---
+      ghaem: { name: 'قائم', lat: 35.8020, lng: 51.5030 },
+      aghdasiyeh: { name: 'اقدسیه', lat: 35.7924, lng: 51.4796 },
+      nobonyad: { name: 'نوبنیاد', lat: 35.7824, lng: 51.4728 },
+      heravi: { name: 'میدان هروی', lat: 35.7686, lng: 51.4765 },
+      zeynoddin: { name: 'شهید زین‌الدین', lat: 35.7565, lng: 51.4712 },
+      sayyad: { name: 'شهید صیاد شیرازی', lat: 35.7438, lng: 51.4545 },
+      sohrevardi: { name: 'سهروردی', lat: 35.7322, lng: 51.4388 },
+      mirza_shirazi: { name: 'میرزای شیرازی', lat: 35.7242, lng: 51.4176 },
+      jahad: { name: 'میدان جهاد', lat: 35.7182, lng: 51.4090 },
+      valiasr: { name: 'میدان حضرت ولیعصر', lat: 35.7118, lng: 51.4071 }, // L3-L6
+      teatr_shahr: { name: 'تئاتر شهر', lat: 35.7003, lng: 51.4057 }, // L3-L4
+      moniriyeh: { name: 'منیریه', lat: 35.6854, lng: 51.4005 },
+      mahdiyeh: { name: 'مهدیه', lat: 35.6678, lng: 51.4036 }, // L3-L7
+      rahahan: { name: 'راه‌آهن', lat: 35.6584, lng: 51.3976 },
+      javadiyeh: { name: 'جوادیه', lat: 35.6525, lng: 51.3905 },
+      shariati_town: { name: 'شهرک شریعتی', lat: 35.6295, lng: 51.3720 },
+      azadegan: { name: 'آزادگان', lat: 35.6095, lng: 51.3510 },
+
+      // --- Line 4 ---
+      eram_sabz: { name: 'ارم سبز', lat: 35.7156, lng: 51.3075 }, // L4-L5
+      ekbatan: { name: 'شهرک اکباتان', lat: 35.7072, lng: 51.3128 },
+      bimeh: { name: 'بیمه', lat: 35.7016, lng: 51.3242 },
+      azadi: { name: 'میدان آزادی', lat: 35.7000, lng: 51.3378 },
+      ostad_moein: { name: 'استاد معین', lat: 35.6996, lng: 51.3472 },
+      habibollah: { name: 'دکتر حبیب‌الله', lat: 35.6998, lng: 51.3562 },
+      tohid: { name: 'توحید', lat: 35.7007, lng: 51.3775 }, // L4-L7
+      enghelab: { name: 'میدان انقلاب اسلامی', lat: 35.7010, lng: 51.3912 },
+      ferdowsi: { name: 'فردوسی', lat: 35.7008, lng: 51.4182 },
+      shohada: { name: 'میدان شهدا', lat: 35.6948, lng: 51.4518 }, // L4-L6
+      pirouzi: { name: 'پیروزی', lat: 35.6908, lng: 51.4692 },
+      nabard: { name: 'نبرد', lat: 35.6894, lng: 51.4796 },
+      kolahdouz: { name: 'شهید کلاهدوز', lat: 35.6902, lng: 51.5008 },
+
+      // --- Line 5 ---
+      azadi_stadium: { name: 'ورزشگاه آزادی', lat: 35.7218, lng: 51.2755 },
+      chitgar: { name: 'چیتگر', lat: 35.7245, lng: 51.2270 },
+
+      // --- Line 6 ---
+      kouhsar: { name: 'کوهسار', lat: 35.7745, lng: 51.2895 },
+      shahran: { name: 'شهران', lat: 35.7592, lng: 51.2965 },
+      kashani: { name: 'آیت‌الله کاشانی', lat: 35.7302, lng: 51.3075 },
+      sattari: { name: 'شهید ستاری', lat: 35.7358, lng: 51.3188 },
+      ashrafi: { name: 'شهید اشرفی اصفهانی', lat: 35.7412, lng: 51.3345 },
+      marzdaran: { name: 'مرزداران', lat: 35.7384, lng: 51.3515 },
+      tarbiat_modares: { name: 'دانشگاه تربیت مدرس', lat: 35.7224, lng: 51.3832 }, // L6-L7
+      kargar: { name: 'کارگر (کوی دانشگاه)', lat: 35.7242, lng: 51.3910 },
+      laleh: { name: 'بوستان لاله', lat: 35.7136, lng: 51.3958 },
+      bahar_shiraz: { name: 'بهار شیراز', lat: 35.7128, lng: 51.4368 },
+      hefdah_shahrivar: { name: 'شهدای هفده شهریور', lat: 35.6762, lng: 51.4526 }, // L6-L7
+      besat: { name: 'بعثت', lat: 35.6495, lng: 51.4545 },
+      dowlatabad: { name: 'دولت‌آباد', lat: 35.6238, lng: 51.4648 },
+
+      // --- Line 7 ---
+      ketab: { name: 'میدان کتاب', lat: 35.7852, lng: 51.3585 },
+      dadman: { name: 'شهید دادمان', lat: 35.7688, lng: 51.3672 },
+      sanat: { name: 'میدان صنعت', lat: 35.7568, lng: 51.3752 },
+      milad_tower: { name: 'برج میلاد تهران', lat: 35.7445, lng: 51.3775 },
+      goftegoo: { name: 'بوستان گفتگو', lat: 35.7322, lng: 51.3812 },
+      modafean: { name: 'مدافعان سلامت', lat: 35.7118, lng: 51.3815 },
+      roudaki: { name: 'رودکی', lat: 35.6836, lng: 51.3782 },
+      beryank: { name: 'بریانک', lat: 35.6716, lng: 51.3822 },
+      molavi: { name: 'مولوی', lat: 35.6674, lng: 51.4288 },
+      ahang: { name: 'آهنگ', lat: 35.6685, lng: 51.4715 },
+      basij: { name: 'بسیج', lat: 35.6660, lng: 51.4910 },
+      takhti: { name: 'ورزشگاه تختی', lat: 35.6645, lng: 51.5150 }
+    };
+
+    // Ordered sequences of stations per metro line
+    const LINE_SEQUENCES = {
+      1: ['tajrish','qeytariyeh','sadr','qolhak','shariati','mirdamad','haghani','hemmat','mosalla','beheshti','mofatteh','haftetir','taleghani','darvazeh_dowlat','saadi','imam_khomeini','panzdah_khordad','khayyam','mohammadiyeh','shoush','payaneh_jonoub','aliabad','shahr_rey','kahrizak'],
+      2: ['sadeghiyeh','tarasht','sharif','shademan','navvab','hor','hasanabad','imam_khomeini','mellat','baharestan','darvazeh_shemiran','imam_hossein','madani','sabalan','fadak','sarsabz','elm_sanat','tehranpars','farhangsara'],
+      3: ['ghaem','aghdasiyeh','nobonyad','heravi','zeynoddin','sayyad','sohrevardi','beheshti','mirza_shirazi','jahad','valiasr','teatr_shahr','moniriyeh','mahdiyeh','rahahan','javadiyeh','shariati_town','azadegan'],
+      4: ['eram_sabz','ekbatan','bimeh','azadi','ostad_moein','habibollah','shademan','tohid','enghelab','teatr_shahr','ferdowsi','darvazeh_dowlat','darvazeh_shemiran','shohada','pirouzi','nabard','kolahdouz'],
+      5: ['sadeghiyeh','eram_sabz','azadi_stadium','chitgar'],
+      6: ['kouhsar','shahran','kashani','sattari','ashrafi','marzdaran','tarbiat_modares','kargar','laleh','valiasr','haftetir','bahar_shiraz','imam_hossein','shohada','hefdah_shahrivar','besat','dowlatabad'],
+      7: ['ketab','dadman','sanat','milad_tower','goftegoo','tarbiat_modares','modafean','tohid','navvab','roudaki','beryank','mahdiyeh','mohammadiyeh','molavi','hefdah_shahrivar','ahang','basij','takhti']
+    };
+
+    // Preset study routes from the user's thesis
+    const PRESETS = [
+      {
+        name: 'منیریه ← میدان جهاد (۵ ک‌م)',
+        originLabel: 'میدان منیریه',
+        origin: [35.6845, 51.3992],
+        destLabel: 'میدان جهاد (فاطمی)',
+        dest: [35.7185, 51.4088]
+      },
+      {
+        name: 'منیریه ← کوی دانشگاه (۱۰ ک‌م)',
+        originLabel: 'میدان منیریه',
+        origin: [35.6845, 51.3992],
+        destLabel: 'کوی دانشگاه تهران',
+        dest: [35.7302, 51.3852]
+      },
+      {
+        name: 'منیریه ← پارک ملت (۱۵ ک‌م)',
+        originLabel: 'میدان منیریه',
+        origin: [35.6845, 51.3992],
+        destLabel: 'پارک ملت (ولیعصر)',
+        dest: [35.7772, 51.4106]
+      },
+      {
+        name: 'صادقیه ← فلکه اول تهرانپارس',
+        originLabel: 'میدان صادقیه',
+        origin: [35.7218, 51.3375],
+        destLabel: 'فلکه اول تهرانپارس',
+        dest: [35.7322, 51.5295]
+      }
+    ];
+
+    // =========================================================================
+    // 2. APPLICATION STATE & GRAPH CONSTRUCTION
+    // =========================================================================
+    let map;
+    let originMarker, destMarker;
+    let metroLayerGroup, routeLayerGroup;
+    let metroVisible = true;
+    let clickMode = 'origin'; // 'origin' or 'dest'
+    let costChartInstance = null;
+    let timeChartInstance = null;
+
+    // Cached spatial routing result so parameter tweaks recalculate instantly
+    let cachedSpatialData = null;
+    let lastResult = null;
+    let savedScenarios = [];
+
+    // Build adjacency structure for Metro Graph
+    const stationLinesMap = {}; // stationId -> [lineNums]
+    const metroAdjacency = {};  // "stationId|line" -> [{ to: "stationId|line", type: 'ride'|'transfer', rideMin, line, toStation }]
+
+    function haversineKm(lat1, lng1, lat2, lng2) {
+      const R = 6371;
+      const dLat = (lat2 - lat1) * Math.PI / 180;
+      const dLng = (lng2 - lng1) * Math.PI / 180;
+      const a = Math.sin(dLat / 2) ** 2 +
+                Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+                Math.sin(dLng / 2) ** 2;
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function buildMetroGraph() {
+      // Map each station to its lines
+      Object.entries(LINE_SEQUENCES).forEach(([lineStr, seq]) => {
+        const line = Number(lineStr);
+        seq.forEach(stId => {
+          if (!stationLinesMap[stId]) stationLinesMap[stId] = [];
+          if (!stationLinesMap[stId].includes(line)) stationLinesMap[stId].push(line);
+          const nodeKey = `${stId}|${line}`;
+          if (!metroAdjacency[nodeKey]) metroAdjacency[nodeKey] = [];
+        });
+      });
+
+      // Add ride edges along each line (realistic travel time based on distance + station dwell)
+      Object.entries(LINE_SEQUENCES).forEach(([lineStr, seq]) => {
+        const line = Number(lineStr);
+        for (let i = 0; i < seq.length - 1; i++) {
+          const u = seq[i];
+          const v = seq[i + 1];
+          const distKm = haversineKm(STATIONS[u].lat, STATIONS[u].lng, STATIONS[v].lat, STATIONS[v].lng);
+          // Commercial metro speed ~34 km/h + 0.55 min dwell time, clamped between 2.0 and 5.5 min
+          const rideMin = Math.max(2.0, Math.min(5.5, (distKm / 34) * 60 + 0.6));
+          metroAdjacency[`${u}|${line}`].push({ to: `${v}|${line}`, type: 'ride', rideMin, line, toStation: v });
+          metroAdjacency[`${v}|${line}`].push({ to: `${u}|${line}`, type: 'ride', rideMin, line, toStation: u });
+        }
+      });
+
+      // Add interchange transfer edges between different lines at the same station
+      Object.entries(stationLinesMap).forEach(([stId, lines]) => {
+        if (lines.length > 1) {
+          for (let i = 0; i < lines.length; i++) {
+            for (let j = 0; j < lines.length; j++) {
+              if (i !== j) {
+                metroAdjacency[`${stId}|${lines[i]}`].push({
+                  to: `${stId}|${lines[j]}`,
+                  type: 'transfer',
+                  line: lines[j],
+                  fromLine: lines[i],
+                  toStation: stId
+                });
+              }
+            }
+          }
+        }
+      });
+    }
+
+    // =========================================================================
+    // 3. TIME-DEPENDENT METRO SCHEDULING & SHORTEST PATH (TDSP)
+    // =========================================================================
+    function getLineHeadway(line, dayType, clockMin) {
+      const isPeak = (dayType === 'weekday') &&
+                     ((clockMin >= 390 && clockMin <= 570) || (clockMin >= 960 && clockMin <= 1170));
+      if (line === 1 || line === 2 || line === 4) {
+        if (dayType === 'holiday') return 10;
+        if (dayType === 'thursday') return 7;
+        return isPeak ? 4 : 6;
+      }
+      if (line === 3) {
+        if (dayType === 'holiday') return 12;
+        if (dayType === 'thursday') return 9;
+        return isPeak ? 6 : 8;
+      }
+      if (line === 6 || line === 7) {
+        if (dayType === 'holiday') return 15;
+        if (dayType === 'thursday') return 12;
+        return isPeak ? 10 : 12;
+      }
+      // Line 5
+      if (dayType === 'holiday') return 18;
+      if (dayType === 'thursday') return 15;
+      return isPeak ? 12 : 15;
+    }
+
+    function getWaitTimeForNextTrain(line, dayType, arrivalClockMin) {
+      const openMin = (dayType === 'holiday') ? 360 : 330; // 06:00 or 05:30
+      const closeMin = 1320; // 22:00
+      const headway = getLineHeadway(line, dayType, arrivalClockMin);
+      // Small deterministic line phase offset so headways feel realistic
+      const offset = (line * 1.4) % headway;
+
+      let outOfHours = false;
+      let effectiveClock = arrivalClockMin;
+      let extraOvernightWait = 0;
+
+      if (arrivalClockMin < openMin) {
+        outOfHours = true;
+        extraOvernightWait = openMin - arrivalClockMin;
+        effectiveClock = openMin;
+      } else if (arrivalClockMin > closeMin) {
+        outOfHours = true;
+        extraOvernightWait = (1440 - arrivalClockMin) + openMin;
+        effectiveClock = openMin;
+      }
+
+      const elapsed = effectiveClock - openMin;
+      const k = Math.ceil((elapsed - offset) / headway);
+      const nextDep = openMin + Math.max(0, k) * headway + offset;
+      const wait = Math.max(0, nextDep - effectiveClock) + extraOvernightWait;
+
+      return {
+        waitMin: wait,
+        headway,
+        departureClock: arrivalClockMin + wait,
+        outOfHours
+      };
+    }
+
+    /**
+     * Time-Dependent Dijkstra on the Tehran Metro network.
+     * Finds shortest arrival clock minute from originStation to destStation
+     * given exact platform arrival time, dayType, and transferWalkTime.
+     */
+    function runTimeDependentMetroDijkstra(originStationId, destStationId, arrivalAtPlatformMin, dayType, transferWalkMin) {
+      const dist = {};
+      const prev = {};
+      const meta = {}; // stores edge breakdown (waitMin, rideMin, transferWalkMin, headway)
+      const visited = new Set();
+      const pq = [];
+
+      const originLines = stationLinesMap[originStationId] || [];
+      let anyOutOfHours = false;
+
+      // Seed all lines serving the origin station (with initial boarding wait)
+      originLines.forEach(line => {
+        const node = `${originStationId}|${line}`;
+        const wInfo = getWaitTimeForNextTrain(line, dayType, arrivalAtPlatformMin);
+        if (wInfo.outOfHours) anyOutOfHours = true;
+        const boardClock = arrivalAtPlatformMin + wInfo.waitMin;
+        dist[node] = boardClock;
+        prev[node] = null;
+        meta[node] = {
+          type: 'board',
+          line,
+          waitMin: wInfo.waitMin,
+          headway: wInfo.headway,
+          departureClock: boardClock
+        };
+        pq.push({ node, time: boardClock });
+      });
+
+      while (pq.length > 0) {
+        pq.sort((a, b) => a.time - b.time);
+        const { node, time } = pq.shift();
+        if (visited.has(node)) continue;
+        visited.add(node);
+
+        const [curSt] = node.split('|');
+        if (curSt === destStationId) {
+          // Reconstruct path
+          const pathNodes = [];
+          let curr = node;
+          while (curr) {
+            pathNodes.unshift({ node: curr, info: meta[curr], clock: dist[curr] });
+            curr = prev[curr];
+          }
+          return summarizeMetroPath(pathNodes, arrivalAtPlatformMin, anyOutOfHours);
+        }
+
+        const neighbors = metroAdjacency[node] || [];
+        for (const edge of neighbors) {
+          if (visited.has(edge.to)) continue;
+          let nextTime;
+          let edgeMeta;
+
+          if (edge.type === 'ride') {
+            nextTime = time + edge.rideMin;
+            edgeMeta = { type: 'ride', line: edge.line, rideMin: edge.rideMin };
+          } else {
+            // Transfer: walk to new platform, then wait for next train on new line
+            const arriveNewPlatform = time + transferWalkMin;
+            const wInfo = getWaitTimeForNextTrain(edge.line, dayType, arriveNewPlatform);
+            if (wInfo.outOfHours) anyOutOfHours = true;
+            nextTime = arriveNewPlatform + wInfo.waitMin;
+            edgeMeta = {
+              type: 'transfer',
+              fromLine: edge.fromLine,
+              toLine: edge.line,
+              stationId: edge.toStation,
+              walkMin: transferWalkMin,
+              waitMin: wInfo.waitMin,
+              headway: wInfo.headway,
+              departureClock: nextTime
+            };
+          }
+
+          if (dist[edge.to] === undefined || nextTime < dist[edge.to]) {
+            dist[edge.to] = nextTime;
+            prev[edge.to] = node;
+            meta[edge.to] = edgeMeta;
+            pq.push({ node: edge.to, time: nextTime });
+          }
+        }
+      }
+      return null;
+    }
+
+    function summarizeMetroPath(pathNodes, arrivalAtPlatformMin, outOfHours) {
+      let initialWaitMin = 0;
+      let totalRideMin = 0;
+      let totalTransferWalkMin = 0;
+      let totalTransferWaitMin = 0;
+      let totalStops = 0;
+      const transfers = [];
+      const segments = []; // [{ line, stations: [stId...], rideMin }]
+
+      let currentSegment = null;
+
+      pathNodes.forEach(step => {
+        const [stId, lineStr] = step.node.split('|');
+        const line = Number(lineStr);
+
+        if (step.info.type === 'board') {
+          initialWaitMin = step.info.waitMin;
+          currentSegment = {
+            line,
+            stations: [stId],
+            rideMin: 0,
+            departureClock: step.info.departureClock,
+            headway: step.info.headway
+          };
+          segments.push(currentSegment);
+        } else if (step.info.type === 'ride') {
+          totalRideMin += step.info.rideMin;
+          totalStops += 1;
+          currentSegment.stations.push(stId);
+          currentSegment.rideMin += step.info.rideMin;
+        } else if (step.info.type === 'transfer') {
+          totalTransferWalkMin += step.info.walkMin;
+          totalTransferWaitMin += step.info.waitMin;
+          transfers.push({
+            stationId: stId,
+            stationName: STATIONS[stId].name,
+            fromLine: step.info.fromLine,
+            toLine: step.info.toLine,
+            walkMin: step.info.walkMin,
+            waitMin: step.info.waitMin,
+            departureClock: step.info.departureClock
+          });
+          currentSegment = {
+            line: step.info.toLine,
+            stations: [stId],
+            rideMin: 0,
+            departureClock: step.info.departureClock,
+            headway: step.info.headway
+          };
+          segments.push(currentSegment);
+        }
+      });
+
+      const endClock = pathNodes[pathNodes.length - 1].clock;
+      const totalMetroTimeMin = endClock - arrivalAtPlatformMin;
+
+      return {
+        initialWaitMin,
+        totalRideMin,
+        totalTransferWalkMin,
+        totalTransferWaitMin,
+        totalMetroTimeMin,
+        totalStops,
+        transfers,
+        segments,
+        endClock,
+        outOfHours
+      };
+    }
+
+    // =========================================================================
+    // 4. OSRM STREET ROUTING WITH 3.5s TIMEOUT & INSTANT FALLBACK
+    // =========================================================================
+    async function fetchOSRMRoute(lat1, lng1, lat2, lng2) {
+      const url = `https://router.project-osrm.org/route/v1/driving/${lng1},${lat1};${lng2},${lat2}?overview=full&geometries=geojson`;
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 3500);
+
+      try {
+        const res = await fetch(url, { signal: controller.signal });
+        clearTimeout(timeoutId);
+        if (!res.ok) throw new Error('OSRM HTTP error');
+        const data = await res.json();
+        if (!data.routes || data.routes.length === 0) throw new Error('No OSRM route');
+
+        const route = data.routes[0];
+        const coords = route.geometry.coordinates.map(([lng, lat]) => [lat, lng]);
+        return {
+          distanceKm: route.distance / 1000,
+          coords,
+          source: 'osrm'
+        };
+      } catch (err) {
+        clearTimeout(timeoutId);
+        const straightKm = haversineKm(lat1, lng1, lat2, lng2);
+        return {
+          distanceKm: straightKm * 1.32,
+          coords: [[lat1, lng1], [lat2, lng2]],
+          source: 'fallback'
+        };
+      }
+    }
+
+    function getNearestStations(lat, lng, count = 3) {
+      return Object.entries(STATIONS)
+        .map(([id, st]) => ({
+          id,
+          ...st,
+          straightKm: haversineKm(lat, lng, st.lat, st.lng)
+        }))
+        .sort((a, b) => a.straightKm - b.straightKm)
+        .slice(0, count);
+    }
+
+    // =========================================================================
+    // 5. PARAMETER READING & THESIS COST/TIME MODELS
+    // =========================================================================
+    function getParams() {
+      const num = id => parseFloat(document.getElementById(id).value) || 0;
+      const vPetrol = Math.max(1, num('p-v-petrol'));
+      const vElectric = Math.max(1, num('p-v-electric'));
+      const vShared = Math.max(1, num('p-v-shared'));
+      const dPickup = Math.max(0, num('p-d-pickup'));
+      const tEntry = Math.max(0, num('p-t-entry'));
+      const tTransfer = Math.max(0, num('p-t-transfer'));
+      const tExit = Math.max(0, num('p-t-exit'));
+
+      // Petrol CG125
+      const fc = num('p-fc');
+      const pf = num('p-pf');
+      const pVal = num('p-p-val');
+      const pRes = num('p-p-res');
+      const pKmRem = Math.max(1, num('p-p-kmrem'));
+      const pCm = num('p-p-cm');
+      const pCo = num('p-p-co');
+      const pCd = Math.max(0, (pVal - pRes) / pKmRem);
+      const pFuelPerKm = (fc / 100) * pf;
+
+      // Personal Electric Mado 230
+      const ePrice = num('p-e-price');
+      const eBatt = num('p-e-batt');
+      const eRes = num('p-e-res');
+      const ePe = num('p-e-pe');
+      const eVolt = num('p-e-volt');
+      const eAh = num('p-e-ah');
+      const eRange = Math.max(1, num('p-e-range'));
+      const eLBatt = Math.max(0.1, num('p-e-lbatt'));
+      const eLBody = Math.max(0.1, num('p-e-lbody'));
+      const eAnnual = Math.max(1, num('p-e-annual'));
+      const eCm = num('p-e-cm');
+      const eCo = num('p-e-co');
+
+      const ec = (eVolt * eAh / 1000) / eRange; // kWh/km
+      const eEnergyPerKm = ec * ePe;
+      const eCb = eBatt / (eLBatt * eAnnual);
+      const eCd = Math.max(0, (ePrice - eBatt - eRes) / (eLBody * eAnnual));
+
+      // Combined Shared + Metro
+      const cF = num('p-c-f');
+      const cR = num('p-c-r');
+      const cMetro = num('p-c-metro');
+
+      // Update live unit badges in researcher panel
+      const petrolUnit = pFuelPerKm + pCm + pCd;
+      const elecUnit = eEnergyPerKm + eCb + eCd + eCm;
+      document.getElementById('computed-petrol-unit').textContent = `${formatNum(Math.round(petrolUnit))} ت/ک‌م`;
+      document.getElementById('computed-elec-unit').textContent = `${formatNum(Math.round(elecUnit))} ت/ک‌م`;
+
+      return {
+        vPetrol, vElectric, vShared, dPickup, tEntry, tTransfer, tExit,
+        fc, pf, pCd, pFuelPerKm, pCm, pCo,
+        ec, ePe, eEnergyPerKm, eCb, eCd, eCm, eCo,
+        cF, cR, cMetro
+      };
+    }
+
+    function parseClockMinutes(timeStr) {
+      const [h, m] = (timeStr || '08:30').split(':').map(Number);
+      return (h || 0) * 60 + (m || 0);
+    }
+
+    function formatClock(totalMin) {
+      const wrapped = ((Math.round(totalMin) % 1440) + 1440) % 1440;
+      const h = Math.floor(wrapped / 60);
+      const m = wrapped % 60;
+      return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+    }
+
+    function formatNum(n) {
+      return Number(n).toLocaleString('fa-IR');
+    }
+
+    // =========================================================================
+    // 6. FULL ROUTING & EVALUATION PIPELINE
+    // =========================================================================
+    async function runFullCalculation(switchToResultsTab = false) {
+      const oLat = parseFloat(document.getElementById('origin-lat').value);
+      const oLng = parseFloat(document.getElementById('origin-lng').value);
+      const dLat = parseFloat(document.getElementById('dest-lat').value);
+      const dLng = parseFloat(document.getElementById('dest-lng').value);
+
+      if (isNaN(oLat) || isNaN(oLng) || isNaN(dLat) || isNaN(dLng)) {
+        showToast('لطفاً مختصات معتبر برای مبدأ و مقصد وارد کنید.', 'error');
+        return;
+      }
+
+      // Sync markers with inputs
+      originMarker.setLatLng([oLat, oLng]);
+      destMarker.setLatLng([dLat, dLng]);
+
+      document.getElementById('map-loading-overlay').classList.remove('hidden');
+      updateStatusBadge('loading', 'در حال مسیریابی...');
+
+      try {
+        const originCandidates = getNearestStations(oLat, oLng, 3);
+        const destCandidates = getNearestStations(dLat, dLng, 3);
+
+        // Fire all 7 OSRM requests in parallel (1 direct + 3 first-mile + 3 last-mile)
+        const [directRoute, ...accessRoutes] = await Promise.all([
+          fetchOSRMRoute(oLat, oLng, dLat, dLng),
+          ...originCandidates.map(st => fetchOSRMRoute(oLat, oLng, st.lat, st.lng)),
+          ...destCandidates.map(st => fetchOSRMRoute(st.lat, st.lng, dLat, dLng))
+        ]);
+
+        const firstMileRoutes = accessRoutes.slice(0, 3);
+        const lastMileRoutes = accessRoutes.slice(3, 6);
+
+        const anyFallback = [directRoute, ...accessRoutes].some(r => r.source === 'fallback');
+
+        cachedSpatialData = {
+          origin: [oLat, oLng],
+          dest: [dLat, dLng],
+          directRoute,
+          originCandidates: originCandidates.map((st, idx) => ({ ...st, route: firstMileRoutes[idx] })),
+          destCandidates: destCandidates.map((st, idx) => ({ ...st, route: lastMileRoutes[idx] })),
+          routingSource: anyFallback ? 'fallback' : 'osrm'
+        };
+
+        updateStatusBadge(
+          anyFallback ? 'fallback' : 'osrm',
+          anyFallback ? 'تخمین شبکه معابر' : 'شبکه معابر OSRM'
+        );
+
+        evaluateModelsAndRender();
+        if (switchToResultsTab) switchTab('results');
+      } catch (err) {
+        console.error(err);
+        showToast('خطا در محاسبه مسیر. لطفاً دوباره تلاش کنید.', 'error');
+      } finally {
+        document.getElementById('map-loading-overlay').classList.add('hidden');
+      }
+    }
+
+    /**
+     * Runs TDSP across all 3x3 candidate station pairs and computes exact Thesis costs & times.
+     * Can be called instantaneously whenever researcher parameters, dayType, or startTime change.
+     */
+    function evaluateModelsAndRender() {
+      if (!cachedSpatialData) return;
+
+      const p = getParams();
+      const dayType = document.getElementById('day-type').value;
+      const startClockMin = parseClockMinutes(document.getElementById('start-time').value);
+
+      const dDirect = cachedSpatialData.directRoute.distanceKm;
+      const dTotalDirect = dDirect + p.dPickup;
+
+      // --- Option 1: Personal Petrol Motorcycle (CG125) ---
+      const petrolFuelCost = dTotalDirect * p.pFuelPerKm;
+      const petrolMaintCost = dTotalDirect * p.pCm;
+      const petrolDepCost = dTotalDirect * p.pCd;
+      const petrolTotalCost = petrolFuelCost + petrolMaintCost + petrolDepCost + p.pCo;
+      const petrolTimeMin = (dTotalDirect / p.vPetrol) * 60;
+
+      // --- Option 2: Personal Electric Motorcycle (Mado 230) ---
+      const elecEnergyCost = dTotalDirect * p.eEnergyPerKm;
+      const elecBattCost = dTotalDirect * p.eCb;
+      const elecBodyDepCost = dTotalDirect * p.eCd;
+      const elecMaintCost = dTotalDirect * p.eCm;
+      const elecTotalCost = elecEnergyCost + elecBattCost + elecBodyDepCost + elecMaintCost + p.eCo;
+      const elecTimeMin = (dTotalDirect / p.vElectric) * 60;
+
+      // --- Option 3: Combined (Evaluate all 3x3 = 9 candidate station pairs) ---
+      let bestCombo = null;
+
+      for (const oCand of cachedSpatialData.originCandidates) {
+        for (const dCand of cachedSpatialData.destCandidates) {
+          if (oCand.id === dCand.id) continue;
+
+          const dFirst = oCand.route.distanceKm;
+          const dLast = dCand.route.distanceKm;
+          const tMoto1 = ((p.dPickup + dFirst) / p.vShared) * 60;
+          const tMoto2 = (dLast / p.vShared) * 60;
+          const arrivalAtPlatform = startClockMin + tMoto1 + p.tEntry;
+
+          const metroPlan = runTimeDependentMetroDijkstra(
+            oCand.id, dCand.id, arrivalAtPlatform, dayType, p.tTransfer
+          );
+          if (!metroPlan) continue;
+
+          const totalTimeMin = tMoto1 + p.tEntry + metroPlan.totalMetroTimeMin + p.tExit + tMoto2;
+
+          if (!bestCombo || totalTimeMin < bestCombo.totalTimeMin) {
+            const unlockCost = 2 * p.cF;
+            const moto1RentCost = p.cR * tMoto1;
+            const moto2RentCost = p.cR * tMoto2;
+            const metroTicketCost = p.cMetro;
+            const totalCost = unlockCost + moto1RentCost + moto2RentCost + metroTicketCost;
+
+            bestCombo = {
+              originStation: oCand,
+              destStation: dCand,
+              dFirst,
+              dLast,
+              tMoto1,
+              tMoto2,
+              tEntry: p.tEntry,
+              tExit: p.tExit,
+              metroPlan,
+              totalTimeMin,
+              unlockCost,
+              moto1RentCost,
+              moto2RentCost,
+              metroTicketCost,
+              totalCost
+            };
+          }
+        }
+      }
+
+      // Edge case: if origin & destination are right next to the exact same station
+      if (!bestCombo) {
+        const oCand = cachedSpatialData.originCandidates[0];
+        const dCand = cachedSpatialData.destCandidates[1] || cachedSpatialData.destCandidates[0];
+        showToast('مبدأ و مقصد بسیار نزدیک به یک ایستگاه هستند؛ مسیر مستقیم پیشنهاد می‌شود.', 'info');
+        return;
+      }
+
+      lastResult = {
+        originLabel: document.getElementById('origin-label').value || 'مبدأ انتخابی',
+        destLabel: document.getElementById('dest-label').value || 'مقصد انتخابی',
+        startTimeStr: document.getElementById('start-time').value,
+        startClockMin,
+        dayType,
+        dDirect,
+        dTotalDirect,
+        params: p,
+        petrol: {
+          fuelCost: petrolFuelCost,
+          maintCost: petrolMaintCost,
+          depCost: petrolDepCost,
+          otherCost: p.pCo,
+          totalCost: petrolTotalCost,
+          timeMin: petrolTimeMin,
+          arrivalClock: startClockMin + petrolTimeMin
+        },
+        electric: {
+          energyCost: elecEnergyCost,
+          battCost: elecBattCost,
+          bodyDepCost: elecBodyDepCost,
+          maintCost: elecMaintCost,
+          otherCost: p.eCo,
+          totalCost: elecTotalCost,
+          timeMin: elecTimeMin,
+          arrivalClock: startClockMin + elecTimeMin
+        },
+        combined: {
+          ...bestCombo,
+          arrivalClock: startClockMin + bestCombo.totalTimeMin
+        }
+      };
+
+      renderMapRoutes();
+      renderResultsUI();
+      renderCharts();
+    }
+
+    // =========================================================================
+    // 7. MAP INITIALIZATION & VISUALIZATION
+    // =========================================================================
+    function initMap() {
+      map = L.map('map', { zoomControl: true }).setView([35.7000, 51.3900], 12);
+
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap contributors',
+        maxZoom: 18
+      }).addTo(map);
+
+      metroLayerGroup = L.layerGroup().addTo(map);
+      routeLayerGroup = L.layerGroup().addTo(map);
+
+      drawMetroNetworkLayer();
+
+      // Origin & Destination Draggable Markers
+      const originIcon = L.divIcon({
+        className: '',
+        html: `<div class="custom-pin" style="width:32px;height:32px;background:#10b981;">مبدأ</div>`,
+        iconSize: [32, 32],
+        iconAnchor: [16, 16]
+      });
+      const destIcon = L.divIcon({
+        className: '',
+        html: `<div class="custom-pin" style="width:32px;height:32px;background:#e11d48;">مقصد</div>`,
+        iconSize: [32, 32],
+        iconAnchor: [16, 16]
+      });
+
+      originMarker = L.marker([35.6845, 51.3992], { icon: originIcon, draggable: true }).addTo(map);
+      destMarker = L.marker([35.7302, 51.3852], { icon: destIcon, draggable: true }).addTo(map);
+
+      originMarker.on('dragend', e => {
+        const pos = e.target.getLatLng();
+        document.getElementById('origin-lat').value = pos.lat.toFixed(4);
+        document.getElementById('origin-lng').value = pos.lng.toFixed(4);
+        document.getElementById('origin-label').value = 'نقطه انتخابی روی نقشه';
+        runFullCalculation(false);
+      });
+
+      destMarker.on('dragend', e => {
+        const pos = e.target.getLatLng();
+        document.getElementById('dest-lat').value = pos.lat.toFixed(4);
+        document.getElementById('dest-lng').value = pos.lng.toFixed(4);
+        document.getElementById('dest-label').value = 'مقصد انتخابی روی نقشه';
+        runFullCalculation(false);
+      });
+
+      map.on('click', e => {
+        const { lat, lng } = e.latlng;
+        if (clickMode === 'origin') {
+          document.getElementById('origin-lat').value = lat.toFixed(4);
+          document.getElementById('origin-lng').value = lng.toFixed(4);
+          document.getElementById('origin-label').value = 'مبدأ انتخابی روی نقشه';
+          originMarker.setLatLng([lat, lng]);
+          setMapClickMode('dest');
+          showToast('مبدأ تنظیم شد. اکنون برای تعیین مقصد کلیک کنید.', 'info');
+        } else {
+          document.getElementById('dest-lat').value = lat.toFixed(4);
+          document.getElementById('dest-lng').value = lng.toFixed(4);
+          document.getElementById('dest-label').value = 'مقصد انتخابی روی نقشه';
+          destMarker.setLatLng([lat, lng]);
+          runFullCalculation(false);
+        }
+      });
+    }
+
+    function drawMetroNetworkLayer() {
+      metroLayerGroup.clearLayers();
+
+      // Draw each metro line
+      Object.entries(LINE_SEQUENCES).forEach(([lineStr, seq]) => {
+        const line = Number(lineStr);
+        const coords = seq.map(id => [STATIONS[id].lat, STATIONS[id].lng]);
+        L.polyline(coords, {
+          color: METRO_LINES[line].color,
+          weight: 3,
+          opacity: 0.45
+        }).bindPopup(`<b>${METRO_LINES[line].name}</b>`).addTo(metroLayerGroup);
+      });
+
+      // Draw station dots
+      Object.entries(STATIONS).forEach(([id, st]) => {
+        const lines = stationLinesMap[id] || [];
+        const isTransfer = lines.length > 1;
+        const primaryColor = METRO_LINES[lines[0]].color;
+        const lineBadges = lines.map(l => `<span style="background:${METRO_LINES[l].color};color:${l===4?'#111':'#fff'};padding:1px 6px;border-radius:6px;font-size:10px;margin-left:3px;">خط ${l}</span>`).join('');
+
+        L.circleMarker([st.lat, st.lng], {
+          radius: isTransfer ? 5.5 : 3.5,
+          color: isTransfer ? '#0f172a' : primaryColor,
+          weight: isTransfer ? 2 : 1.5,
+          fillColor: '#ffffff',
+          fillOpacity: 0.95
+        })
+          .bindPopup(`<div class="space-y-1"><div class="font-bold text-xs">ایستگاه ${st.name}</div><div class="pt-0.5">${lineBadges}</div></div>`)
+          .addTo(metroLayerGroup);
+      });
+    }
+
+    function renderMapRoutes() {
+      routeLayerGroup.clearLayers();
+      if (!cachedSpatialData || !lastResult) return;
+
+      const { directRoute } = cachedSpatialData;
+      const { combined } = lastResult;
+
+      // 1. Direct motorcycle route (dashed slate-blue)
+      L.polyline(directRoute.coords, {
+        color: '#475569',
+        weight: 4,
+        opacity: 0.85,
+        dashArray: '8, 8'
+      })
+        .bindPopup(`<b>مسیر مستقیم موتورسیکلت</b><br/>مسافت خیابان: ${directRoute.distanceKm.toFixed(2)} کیلومتر`)
+        .addTo(routeLayerGroup);
+
+      // 2. First-mile shared e-moto (amber/orange solid)
+      L.polyline(combined.originStation.route.coords, {
+        color: '#f59e0b',
+        weight: 5,
+        opacity: 0.95
+      })
+        .bindPopup(`<b>بخش ۱ (موتور اشتراکی تا مترو)</b><br/>تا ایستگاه ${combined.originStation.name} (${combined.dFirst.toFixed(2)} ک‌م)`)
+        .addTo(routeLayerGroup);
+
+      // 3. Metro rail segments colored by each line used
+      combined.metroPlan.segments.forEach(seg => {
+        const segCoords = seg.stations.map(stId => [STATIONS[stId].lat, STATIONS[stId].lng]);
+        L.polyline(segCoords, {
+          color: '#ffffff',
+          weight: 9,
+          opacity: 0.9
+        }).addTo(routeLayerGroup);
+        L.polyline(segCoords, {
+          color: METRO_LINES[seg.line].color,
+          weight: 5.5,
+          opacity: 1
+        })
+          .bindPopup(`<b>${METRO_LINES[seg.line].name}</b><br/>${seg.stations.length - 1} ایستگاه (${seg.rideMin.toFixed(1)} دقیقه)`)
+          .addTo(routeLayerGroup);
+      });
+
+      // 4. Last-mile shared e-moto (emerald solid)
+      L.polyline(combined.destStation.route.coords, {
+        color: '#10b981',
+        weight: 5,
+        opacity: 0.95
+      })
+        .bindPopup(`<b>بخش ۳ (موتور اشتراکی تا مقصد)</b><br/>از ایستگاه ${combined.destStation.name} (${combined.dLast.toFixed(2)} ک‌م)`)
+        .addTo(routeLayerGroup);
+
+      // Highlight origin station, transfer stations, and destination station
+      const addHighlightStation = (st, label, bgColor) => {
+        const icon = L.divIcon({
+          className: '',
+          html: `<div class="metro-highlight-pin px-2 py-0.5 whitespace-nowrap" style="background:${bgColor};">${label}</div>`,
+          iconSize: [null, 22],
+          iconAnchor: [35, 11]
+        });
+        L.marker([st.lat, st.lng], { icon, interactive: true })
+          .bindPopup(`<b>ایستگاه ${st.name}</b>`)
+          .addTo(routeLayerGroup);
+      };
+
+      addHighlightStation(combined.originStation, `سوار: ${combined.originStation.name}`, '#d97706');
+      combined.metroPlan.transfers.forEach(tr => {
+        addHighlightStation(STATIONS[tr.stationId], `تعویض: ${tr.stationName}`, '#4f46e5');
+      });
+      addHighlightStation(combined.destStation, `پیاده: ${combined.destStation.name}`, '#059669');
+
+      // Fit map bounds gracefully
+      const bounds = L.latLngBounds([cachedSpatialData.origin, cachedSpatialData.dest]);
+      combined.metroPlan.segments.forEach(seg => {
+        seg.stations.forEach(stId => bounds.extend([STATIONS[stId].lat, STATIONS[stId].lng]));
+      });
+      map.fitBounds(bounds, { padding: [55, 55] });
+    }
+
+    // =========================================================================
+    // 8. RENDER RESULTS CARDS, TIMELINE & CHARTS
+    // =========================================================================
+    function renderResultsUI() {
+      if (!lastResult) return;
+      const { petrol, electric, combined, dDirect, dTotalDirect } = lastResult;
+
+      // Operating hours warning
+      const warnEl = document.getElementById('metro-hours-warning');
+      if (combined.metroPlan.outOfHours) warnEl.classList.remove('hidden');
+      else warnEl.classList.add('hidden');
+
+      // Determine cheapest & fastest
+      const costs = [petrol.totalCost, electric.totalCost, combined.totalCost];
+      const times = [petrol.timeMin, electric.timeMin, combined.totalTimeMin];
+      const minCost = Math.min(...costs);
+      const minTime = Math.min(...times);
+
+      const pctDiff = (val, base) => {
+        if (base <= 0) return '';
+        const diff = ((val - base) / base) * 100;
+        const sign = diff > 0 ? '+' : '';
+        return `${sign}${diff.toFixed(0)}٪ نسبت به بنزینی`;
+      };
+
+      const cardsData = [
+        {
+          title: 'موتورسیکلت بنزینی شخصی (CG125)',
+          subtitle: `پیمایش کل: ${dTotalDirect.toFixed(2)} ک‌م (${dDirect.toFixed(2)} مسیر + ${lastResult.params.dPickup} دریافت بسته)`,
+          cost: petrol.totalCost,
+          time: petrol.timeMin,
+          arrival: formatClock(petrol.arrivalClock),
+          costBadge: 'مبنای مقایسه',
+          timeBadge: 'مبنای مقایسه',
+          accent: 'border-amber-300 bg-amber-50/40',
+          titleColor: 'text-amber-900',
+          isCheapest: petrol.totalCost === minCost,
+          isFastest: petrol.timeMin === minTime
+        },
+        {
+          title: 'موتورسیکلت برقی شخصی (مادو ۲۳۰)',
+          subtitle: `پیمایش کل: ${dTotalDirect.toFixed(2)} ک‌م | مصرف برق + استهلاک باتری و بدنه`,
+          cost: electric.totalCost,
+          time: electric.timeMin,
+          arrival: formatClock(electric.arrivalClock),
+          costBadge: pctDiff(electric.totalCost, petrol.totalCost),
+          timeBadge: pctDiff(electric.timeMin, petrol.timeMin),
+          accent: 'border-emerald-300 bg-emerald-50/40',
+          titleColor: 'text-emerald-900',
+          isCheapest: electric.totalCost === minCost,
+          isFastest: electric.timeMin === minTime
+        },
+        {
+          title: 'ترکیبی (موتور اشتراکی + مترو + موتور اشتراکی)',
+          subtitle: `موتور ۱: ${combined.dFirst.toFixed(2)} ک‌م | مترو: ${combined.metroPlan.totalStops} ایستگاه | موتور ۲: ${combined.dLast.toFixed(2)} ک‌م`,
+          cost: combined.totalCost,
+          time: combined.totalTimeMin,
+          arrival: formatClock(combined.arrivalClock),
+          costBadge: pctDiff(combined.totalCost, petrol.totalCost),
+          timeBadge: pctDiff(combined.totalTimeMin, petrol.timeMin),
+          accent: 'border-indigo-300 bg-indigo-50/40',
+          titleColor: 'text-indigo-900',
+          isCheapest: combined.totalCost === minCost,
+          isFastest: combined.totalTimeMin === minTime
+        }
+      ];
+
+      document.getElementById('comparison-cards').innerHTML = cardsData.map(c => `
+        <div class="rounded-2xl border ${c.accent} p-3.5 shadow-sm transition hover:shadow-md">
+          <div class="flex items-start justify-between gap-2 mb-2">
+            <div>
+              <h4 class="text-xs font-extrabold ${c.titleColor}">${c.title}</h4>
+              <p class="text-[10px] text-slate-500 mt-0.5">${c.subtitle}</p>
+            </div>
+            <div class="flex flex-col items-end gap-1 shrink-0">
+              ${c.isCheapest ? '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-600 text-white">ارزان‌ترین</span>' : ''}
+              ${c.isFastest ? '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-600 text-white">سریع‌ترین</span>' : ''}
+            </div>
+          </div>
+          <div class="grid grid-cols-3 gap-2 bg-white/80 rounded-xl p-2 border border-slate-100 text-center">
+            <div>
+              <div class="text-[10px] text-slate-500">هزینه کل</div>
+              <div class="text-xs font-extrabold text-slate-900 mt-0.5">${formatNum(Math.round(c.cost))} <span class="text-[9px] font-normal">تومان</span></div>
+              <div class="text-[9px] text-slate-500 mt-0.5">${c.costBadge}</div>
+            </div>
+            <div class="border-r border-slate-100">
+              <div class="text-[10px] text-slate-500">زمان کل سفر</div>
+              <div class="text-xs font-extrabold text-slate-900 mt-0.5">${c.time.toFixed(1)} <span class="text-[9px] font-normal">دقیقه</span></div>
+              <div class="text-[9px] text-slate-500 mt-0.5">${c.timeBadge}</div>
+            </div>
+            <div class="border-r border-slate-100">
+              <div class="text-[10px] text-slate-500">ساعت رسیدن</div>
+              <div class="text-xs font-extrabold font-mono text-blue-700 mt-0.5">${c.arrival}</div>
+              <div class="text-[9px] text-slate-400 mt-0.5">شروع: ${lastResult.startTimeStr}</div>
+            </div>
+          </div>
+        </div>
+      `).join('');
+
+      // Quick summary box on Tab 1
+      document.getElementById('quick-summary-box').classList.remove('hidden');
+      document.getElementById('quick-summary-grid').innerHTML = `
+        <div class="bg-slate-800/90 rounded-xl p-2">
+          <div class="text-[10px] text-amber-300 font-bold">بنزینی شخصی</div>
+          <div class="text-xs font-extrabold mt-1">${formatNum(Math.round(petrol.totalCost))} ت</div>
+          <div class="text-[10px] text-slate-300">${petrol.timeMin.toFixed(1)} دقیقه</div>
+        </div>
+        <div class="bg-slate-800/90 rounded-xl p-2">
+          <div class="text-[10px] text-emerald-300 font-bold">برقی شخصی</div>
+          <div class="text-xs font-extrabold mt-1">${formatNum(Math.round(electric.totalCost))} ت</div>
+          <div class="text-[10px] text-slate-300">${electric.timeMin.toFixed(1)} دقیقه</div>
+        </div>
+        <div class="bg-slate-800/90 rounded-xl p-2">
+          <div class="text-[10px] text-indigo-300 font-bold">ترکیبی مترو</div>
+          <div class="text-xs font-extrabold mt-1">${formatNum(Math.round(combined.totalCost))} ت</div>
+          <div class="text-[10px] text-slate-300">${combined.totalTimeMin.toFixed(1)} دقیقه</div>
+        </div>
+      `;
+
+      // Step-by-Step Multimodal Timeline
+      document.getElementById('multimodal-total-dist').textContent =
+        `فاصله مستقیم: ${dDirect.toFixed(2)} ک‌م`;
+
+      const mp = combined.metroPlan;
+      let timelineHtml = `
+        <div class="flex items-start gap-2.5">
+          <div class="w-6 h-6 rounded-full bg-amber-100 text-amber-700 font-bold flex items-center justify-center shrink-0">۱</div>
+          <div class="flex-1 bg-amber-50/60 border border-amber-200 rounded-xl p-2.5">
+            <div class="font-bold text-slate-800">موتور اشتراکی اول ← ایستگاه ${combined.originStation.name}</div>
+            <div class="text-[11px] text-slate-600 mt-0.5">
+              پیمایش: ${(combined.dFirst + lastResult.params.dPickup).toFixed(2)} ک‌م (شامل ${lastResult.params.dPickup} ک‌م دریافت بسته) •
+              زمان: <b>${combined.tMoto1.toFixed(1)} دقیقه</b> •
+              هزینه: <b>${formatNum(Math.round(lastResult.params.cF + combined.moto1RentCost))} تومان</b>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex items-start gap-2.5">
+          <div class="w-6 h-6 rounded-full bg-slate-200 text-slate-700 font-bold flex items-center justify-center shrink-0">۲</div>
+          <div class="flex-1 bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+            <div class="font-bold text-slate-800">ورود به ایستگاه ${combined.originStation.name} و انتظار قطار</div>
+            <div class="text-[11px] text-slate-600 mt-0.5">
+              ورود تا سکو: <b>${combined.tEntry.toFixed(1)} دقیقه</b> •
+              انتظار قطار (سرفاصله ${mp.segments[0].headway} دق): <b>${mp.initialWaitMin.toFixed(1)} دقیقه</b> •
+              حرکت قطار: <span class="font-mono font-bold text-blue-700">${formatClock(mp.segments[0].departureClock)}</span>
+            </div>
+          </div>
+        </div>
+      `;
+
+      let stepNum = 3;
+      mp.segments.forEach((seg, idx) => {
+        const lineObj = METRO_LINES[seg.line];
+        const firstSt = STATIONS[seg.stations[0]].name;
+        const lastSt = STATIONS[seg.stations[seg.stations.length - 1]].name;
+        timelineHtml += `
+          <div class="flex items-start gap-2.5">
+            <div class="w-6 h-6 rounded-full font-bold flex items-center justify-center shrink-0 text-white" style="background:${lineObj.color};color:${seg.line===4?'#111':'#fff'}">${stepNum++}</div>
+            <div class="flex-1 bg-white border border-slate-200 rounded-xl p-2.5">
+              <div class="font-bold text-slate-800 flex items-center gap-1.5">
+                <span class="px-1.5 py-0.5 rounded text-[10px]" style="background:${lineObj.color};color:${seg.line===4?'#111':'#fff'}">${lineObj.short}</span>
+                <span>${firstSt} ← ${lastSt}</span>
+              </div>
+              <div class="text-[11px] text-slate-600 mt-0.5">
+                تعداد ایستگاه: <b>${seg.stations.length - 1} ایستگاه</b> • زمان حرکت ریلی: <b>${seg.rideMin.toFixed(1)} دقیقه</b>
+              </div>
+            </div>
+          </div>
+        `;
+
+        if (idx < mp.transfers.length) {
+          const tr = mp.transfers[idx];
+          timelineHtml += `
+            <div class="flex items-start gap-2.5">
+              <div class="w-6 h-6 rounded-full bg-indigo-100 text-indigo-700 font-bold flex items-center justify-center shrink-0">⇄</div>
+              <div class="flex-1 bg-indigo-50/70 border border-indigo-200 rounded-xl p-2.5">
+                <div class="font-bold text-indigo-900">تعویض خط در ایستگاه ${tr.stationName} (خط ${tr.fromLine} ← خط ${tr.toLine})</div>
+                <div class="text-[11px] text-indigo-800 mt-0.5">
+                  پیاده‌روی تعویض خط: <b>${tr.walkMin.toFixed(1)} دقیقه</b> •
+                  انتظار قطار بعدی: <b>${tr.waitMin.toFixed(1)} دقیقه</b> (حرکت: <span class="font-mono font-bold">${formatClock(tr.departureClock)}</span>)
+                </div>
+              </div>
+            </div>
+          `;
+        }
+      });
+
+      timelineHtml += `
+        <div class="flex items-start gap-2.5">
+          <div class="w-6 h-6 rounded-full bg-emerald-100 text-emerald-700 font-bold flex items-center justify-center shrink-0">${stepNum}</div>
+          <div class="flex-1 bg-emerald-50/60 border border-emerald-200 rounded-xl p-2.5">
+            <div class="font-bold text-slate-800">خروج از ایستگاه ${combined.destStation.name} و موتور اشتراکی دوم ← مقصد</div>
+            <div class="text-[11px] text-slate-600 mt-0.5">
+              خروج از ایستگاه: <b>${combined.tExit.toFixed(1)} دقیقه</b> •
+              پیمایش موتور دوم: ${combined.dLast.toFixed(2)} ک‌م (<b>${combined.tMoto2.toFixed(1)} دقیقه</b>) •
+              هزینه موتور دوم: <b>${formatNum(Math.round(lastResult.params.cF + combined.moto2RentCost))} تومان</b>
+            </div>
+          </div>
+        </div>
+      `;
+
+      document.getElementById('multimodal-timeline').innerHTML = timelineHtml;
+    }
+
+    function renderCharts() {
+      if (!lastResult) return;
+      const { petrol, electric, combined } = lastResult;
+      const mp = combined.metroPlan;
+
+      Chart.defaults.font.family = 'Vazirmatn, Tahoma, sans-serif';
+      Chart.defaults.font.size = 11;
+
+      // 1. Cost Breakdown Stacked Bar Chart
+      const costCtx = document.getElementById('costChart').getContext('2d');
+      if (costChartInstance) costChartInstance.destroy();
+
+      costChartInstance = new Chart(costCtx, {
+        type: 'bar',
+        data: {
+          labels: ['بنزینی شخصی', 'برقی شخصی', 'ترکیبی (مترو+اشتراکی)'],
+          datasets: [
+            {
+              label: 'سوخت / برق',
+              data: [Math.round(petrol.fuelCost), Math.round(electric.energyCost), 0],
+              backgroundColor: '#f59e0b',
+              borderRadius: 4
+            },
+            {
+              label: 'استهلاک بدنه / باتری',
+              data: [Math.round(petrol.depCost), Math.round(electric.battCost + electric.bodyDepCost), 0],
+              backgroundColor: '#3b82f6',
+              borderRadius: 4
+            },
+            {
+              label: 'تعمیر و نگهداری / سایر',
+              data: [Math.round(petrol.maintCost + petrol.otherCost), Math.round(electric.maintCost + electric.otherCost), 0],
+              backgroundColor: '#10b981',
+              borderRadius: 4
+            },
+            {
+              label: 'اجاره موتور اشتراکی (ورودی + دقیقه‌ای)',
+              data: [0, 0, Math.round(combined.unlockCost + combined.moto1RentCost + combined.moto2RentCost)],
+              backgroundColor: '#6366f1',
+              borderRadius: 4
+            },
+            {
+              label: 'بلیت مترو',
+              data: [0, 0, Math.round(combined.metroTicketCost)],
+              backgroundColor: '#ec4899',
+              borderRadius: 4
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { position: 'bottom', labels: { boxWidth: 10, padding: 8, font: { size: 10 } } },
+            tooltip: {
+              callbacks: {
+                label: ctx => `${ctx.dataset.label}: ${formatNum(ctx.parsed.y)} تومان`
+              }
+            }
+          },
+          scales: {
+            x: { stacked: true, grid: { display: false } },
+            y: {
+              stacked: true,
+              ticks: { callback: v => formatNum(v) }
+            }
+          }
+        }
+      });
+
+      // 2. Time Breakdown Stacked Bar Chart
+      const timeCtx = document.getElementById('timeChart').getContext('2d');
+      if (timeChartInstance) timeChartInstance.destroy();
+
+      timeChartInstance = new Chart(timeCtx, {
+        type: 'bar',
+        data: {
+          labels: ['بنزینی شخصی', 'برقی شخصی', 'ترکیبی (مترو+اشتراکی)'],
+          datasets: [
+            {
+              label: 'رانندگی موتورسیکلت',
+              data: [
+                Number(petrol.timeMin.toFixed(1)),
+                Number(electric.timeMin.toFixed(1)),
+                Number((combined.tMoto1 + combined.tMoto2).toFixed(1))
+              ],
+              backgroundColor: '#f59e0b',
+              borderRadius: 4
+            },
+            {
+              label: 'ورود/خروج و تعویض خط',
+              data: [0, 0, Number((combined.tEntry + combined.tExit + mp.totalTransferWalkMin).toFixed(1))],
+              backgroundColor: '#64748b',
+              borderRadius: 4
+            },
+            {
+              label: 'انتظار قطار مترو',
+              data: [0, 0, Number((mp.initialWaitMin + mp.totalTransferWaitMin).toFixed(1))],
+              backgroundColor: '#ef4444',
+              borderRadius: 4
+            },
+            {
+              label: 'حرکت در خط مترو',
+              data: [0, 0, Number(mp.totalRideMin.toFixed(1))],
+              backgroundColor: '#2563eb',
+              borderRadius: 4
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { position: 'bottom', labels: { boxWidth: 10, padding: 8, font: { size: 10 } } },
+            tooltip: {
+              callbacks: {
+                label: ctx => `${ctx.dataset.label}: ${ctx.parsed.y} دقیقه`
+              }
+            }
+          },
+          scales: {
+            x: { stacked: true, grid: { display: false } },
+            y: {
+              stacked: true,
+              title: { display: true, text: 'دقیقه', font: { size: 10 } }
+            }
+          }
+        }
+      });
+    }
+
+    // =========================================================================
+    // 9. SCENARIO MANAGER & CSV EXPORT (UTF-8 BOM FOR EXCEL)
+    // =========================================================================
+    function saveCurrentScenario() {
+      if (!lastResult) return;
+      const customName = document.getElementById('scenario-name-input').value.trim();
+      const autoName = `${lastResult.originLabel} ← ${lastResult.destLabel}`;
+      const scenario = {
+        id: Date.now(),
+        name: customName || autoName,
+        route: autoName,
+        distanceKm: lastResult.dDirect.toFixed(2),
+        startTime: lastResult.startTimeStr,
+        dayType: document.getElementById('day-type').selectedOptions[0].text,
+        petrolPrice: lastResult.params.pf,
+        sharedRate: lastResult.params.cR,
+        metroTicket: lastResult.params.cMetro,
+        petrolCost: Math.round(lastResult.petrol.totalCost),
+        petrolTime: Number(lastResult.petrol.timeMin.toFixed(1)),
+        elecCost: Math.round(lastResult.electric.totalCost),
+        elecTime: Number(lastResult.electric.timeMin.toFixed(1)),
+        combCost: Math.round(lastResult.combined.totalCost),
+        combTime: Number(lastResult.combined.totalTimeMin.toFixed(1)),
+        metroPath: `${lastResult.combined.originStation.name} ← ${lastResult.combined.destStation.name}`
+      };
+
+      savedScenarios.unshift(scenario);
+      document.getElementById('scenario-name-input').value = '';
+      renderScenariosTable();
+      showToast('سناریو با موفقیت در جدول مقایسه ذخیره شد.', 'success');
+    }
+
+    function deleteScenario(id) {
+      savedScenarios = savedScenarios.filter(s => s.id !== id);
+      renderScenariosTable();
+    }
+
+    function renderScenariosTable() {
+      const badge = document.getElementById('scenario-count-badge');
+      const empty = document.getElementById('scenarios-empty');
+      const wrapper = document.getElementById('scenarios-table-wrapper');
+      const tbody = document.getElementById('scenarios-tbody');
+
+      if (savedScenarios.length === 0) {
+        badge.classList.add('hidden');
+        empty.classList.remove('hidden');
+        wrapper.classList.add('hidden');
+        return;
+      }
+
+      badge.textContent = savedScenarios.length;
+      badge.classList.remove('hidden');
+      empty.classList.add('hidden');
+      wrapper.classList.remove('hidden');
+
+      tbody.innerHTML = savedScenarios.map(s => `
+        <tr class="hover:bg-slate-50">
+          <td class="p-2">
+            <div class="font-bold text-slate-800">${s.name}</div>
+            <div class="text-[10px] text-slate-500">${s.distanceKm} ک‌م | ساعت ${s.startTime} | ${s.metroPath}</div>
+          </td>
+          <td class="p-2 whitespace-nowrap">
+            <div class="font-bold text-amber-800">${formatNum(s.petrolCost)} ت</div>
+            <div class="text-[10px] text-slate-500">${s.petrolTime} دق</div>
+          </td>
+          <td class="p-2 whitespace-nowrap">
+            <div class="font-bold text-emerald-800">${formatNum(s.elecCost)} ت</div>
+            <div class="text-[10px] text-slate-500">${s.elecTime} دق</div>
+          </td>
+          <td class="p-2 whitespace-nowrap">
+            <div class="font-bold text-indigo-800">${formatNum(s.combCost)} ت</div>
+            <div class="text-[10px] text-slate-500">${s.combTime} دق</div>
+          </td>
+          <td class="p-2 text-center">
+            <button onclick="deleteScenario(${s.id})" class="text-rose-500 hover:text-rose-700 font-bold px-1.5 py-0.5 rounded hover:bg-rose-50">✕</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function exportScenariosCSV() {
+      if (savedScenarios.length === 0) {
+        showToast('ابتدا حداقل یک سناریو را ذخیره کنید.', 'info');
+        return;
+      }
+      const headers = [
+        'نام سناریو', 'مسیر', 'مسافت مستقیم (km)', 'نوع روز', 'ساعت شروع',
+        'قیمت بنزین (تومان)', 'تعرفه دقیقه‌ای اشتراکی (تومان)', 'بلیت مترو (تومان)',
+        'هزینه بنزینی (تومان)', 'زمان بنزینی (دقیقه)',
+        'هزینه برقی شخصی (تومان)', 'زمان برقی شخصی (دقیقه)',
+        'هزینه ترکیبی (تومان)', 'زمان ترکیبی (دقیقه)', 'ایستگاه‌های مترو'
+      ];
+      const rows = savedScenarios.map(s => [
+        s.name, s.route, s.distanceKm, s.dayType, s.startTime,
+        s.petrolPrice, s.sharedRate, s.metroTicket,
+        s.petrolCost, s.petrolTime, s.elecCost, s.elecTime,
+        s.combCost, s.combTime, s.metroPath
+      ].map(v => `"${String(v).replace(/"/g, '""')}"`).join(','));
+
+      // UTF-8 BOM so Excel opens Persian characters cleanly
+      const csvContent = '\uFEFF' + [headers.join(','), ...rows].join('\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `tehran_courier_scenarios_${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      showToast('فایل CSV با موفقیت دانلود شد.', 'success');
+    }
+
+    // =========================================================================
+    // 10. UI HELPERS (TABS, PRESETS, CONTROLS, TOASTS)
+    // =========================================================================
+    function switchTab(tabName) {
+      document.querySelectorAll('.tab-pane').forEach(el => el.classList.add('hidden'));
+      document.getElementById(`tab-${tabName}`).classList.remove('hidden');
+
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.classList.remove('border-blue-600', 'text-blue-700', 'bg-white', 'font-bold');
+        btn.classList.add('border-transparent', 'text-slate-600', 'font-medium');
+      });
+      const activeBtn = document.getElementById(`tab-btn-${tabName}`);
+      activeBtn.classList.add('border-blue-600', 'text-blue-700', 'bg-white', 'font-bold');
+      activeBtn.classList.remove('border-transparent', 'text-slate-600', 'font-medium');
+
+      // Resize charts cleanly if switching to results tab
+      if (tabName === 'results') {
+        if (costChartInstance) costChartInstance.resize();
+        if (timeChartInstance) timeChartInstance.resize();
+      }
+    }
+
+    function setMapClickMode(mode) {
+      clickMode = mode;
+      const btnO = document.getElementById('map-btn-origin');
+      const btnD = document.getElementById('map-btn-dest');
+      if (mode === 'origin') {
+        btnO.className = 'text-xs px-3 py-1.5 rounded-lg font-bold transition bg-emerald-600 text-white shadow-sm';
+        btnD.className = 'text-xs px-3 py-1.5 rounded-lg font-bold transition text-slate-600 hover:bg-slate-100';
+      } else {
+        btnD.className = 'text-xs px-3 py-1.5 rounded-lg font-bold transition bg-rose-600 text-white shadow-sm';
+        btnO.className = 'text-xs px-3 py-1.5 rounded-lg font-bold transition text-slate-600 hover:bg-slate-100';
+      }
+    }
+
+    function toggleMetroLayer() {
+      metroVisible = !metroVisible;
+      const btn = document.getElementById('metro-toggle-btn');
+      if (metroVisible) {
+        map.addLayer(metroLayerGroup);
+        btn.innerHTML = '<span class="w-2.5 h-2.5 rounded-full bg-red-600"></span><span>شبکه مترو: روشن</span>';
+      } else {
+        map.removeLayer(metroLayerGroup);
+        btn.innerHTML = '<span class="w-2.5 h-2.5 rounded-full bg-slate-400"></span><span>شبکه مترو: خاموش</span>';
+      }
+    }
+
+    function applyPreset(index) {
+      const pr = PRESETS[index];
+      if (!pr) return;
+      document.getElementById('origin-label').value = pr.originLabel;
+      document.getElementById('origin-lat').value = pr.origin[0];
+      document.getElementById('origin-lng').value = pr.origin[1];
+      document.getElementById('dest-label').value = pr.destLabel;
+      document.getElementById('dest-lat').value = pr.dest[0];
+      document.getElementById('dest-lng').value = pr.dest[1];
+
+      document.querySelectorAll('.preset-btn').forEach(b => {
+        b.classList.remove('bg-blue-600', 'text-white');
+        b.classList.add('bg-slate-700');
+      });
+      const active = document.querySelector(`.preset-btn[data-preset="${index}"]`);
+      if (active) {
+        active.classList.add('bg-blue-600', 'text-white');
+        active.classList.remove('bg-slate-700');
+      }
+
+      runFullCalculation(false);
+    }
+
+    function swapOriginDest() {
+      const oLabel = document.getElementById('origin-label').value;
+      const oLat = document.getElementById('origin-lat').value;
+      const oLng = document.getElementById('origin-lng').value;
+
+      document.getElementById('origin-label').value = document.getElementById('dest-label').value;
+      document.getElementById('origin-lat').value = document.getElementById('dest-lat').value;
+      document.getElementById('origin-lng').value = document.getElementById('dest-lng').value;
+
+      document.getElementById('dest-label').value = oLabel;
+      document.getElementById('dest-lat').value = oLat;
+      document.getElementById('dest-lng').value = oLng;
+
+      runFullCalculation(false);
+    }
+
+    function resetDefaultParams() {
+      const defaults = {
+        'p-v-petrol': 20, 'p-v-electric': 20, 'p-v-shared': 20,
+        'p-d-pickup': 0.5, 'p-t-entry': 3, 'p-t-transfer': 5, 'p-t-exit': 3,
+        'p-fc': 2.1, 'p-pf': 3000, 'p-p-val': 150000000, 'p-p-res': 30000000,
+        'p-p-kmrem': 140000, 'p-p-cm': 1000, 'p-p-co': 0,
+        'p-e-price': 300000000, 'p-e-batt': 50000000, 'p-e-res': 50000000,
+        'p-e-pe': 500, 'p-e-volt': 72, 'p-e-ah': 30, 'p-e-range': 70,
+        'p-e-lbatt': 4.5, 'p-e-lbody': 10, 'p-e-annual': 20000, 'p-e-cm': 700, 'p-e-co': 0,
+        'p-c-f': 5000, 'p-c-r': 8000, 'p-c-metro': 15000
+      };
+      Object.entries(defaults).forEach(([id, val]) => {
+        document.getElementById(id).value = val;
+      });
+      evaluateModelsAndRender();
+      showToast('تمامی پارامترها به مقادیر پیش‌فرض پایان‌نامه بازنشانی شد.', 'info');
+    }
+
+    function updateStatusBadge(state, text) {
+      const dot = document.getElementById('status-dot');
+      const txt = document.getElementById('status-text');
+      txt.textContent = text;
+      dot.className = 'w-2 h-2 rounded-full ' + (
+        state === 'osrm' ? 'bg-emerald-400' :
+        state === 'fallback' ? 'bg-amber-400' :
+        'bg-blue-400 animate-ping'
+      );
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const colors = {
+        success: 'bg-emerald-600 text-white',
+        error: 'bg-rose-600 text-white',
+        info: 'bg-slate-800 text-white'
+      };
+      el.className = `${colors[type] || colors.info} text-xs font-medium px-4 py-2.5 rounded-xl shadow-lg pointer-events-auto transition-all duration-300`;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        setTimeout(() => el.remove(), 300);
+      }, 3200);
+    }
+
+    // =========================================================================
+    // 11. BOOTSTRAP ON WINDOW LOAD
+    // =========================================================================
+    window.onload = function () {
+      buildMetroGraph();
+      initMap();
+
+      // Attach live recalculation to all researcher parameters, dayType & startTime
+      document.querySelectorAll('.param-input').forEach(input => {
+        input.addEventListener('input', () => evaluateModelsAndRender());
+      });
+      document.getElementById('day-type').addEventListener('change', () => evaluateModelsAndRender());
+      document.getElementById('start-time').addEventListener('change', () => evaluateModelsAndRender());
+
+      // Auto-run preset #1 ("میدان منیریه ← کوی دانشگاه تهران") on startup
+      applyPreset(1);
+    };
+  </script>
+</body>
+</html>
